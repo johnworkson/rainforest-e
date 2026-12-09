@@ -186,6 +186,7 @@ echo "== mutacao: prova que a inspeção funciona (Issue #88) =="
 # Aqui a mutacao troca o CORPO da funcao por `return []` — JS valido, funcao viva,
 # protecao neutralizada. E a assercao inverte: o mutante tem de sair com exit 0
 # (deixou passar). Exit != 0 agora e FALHA, porque so pode significar crash.
+# caixa-sem: scripts/lib/projeto-canonico.cjs — a caixa copia hooks/lib inteira, mas esta bateria nunca carrega memoria-assunto.cjs (unico que exige projeto-canonico, P2 do fork)
 cp -r "$SRC/hooks/lib" "$RAIZ/lib"
 GATE_MUTADO="$RAIZ/gate-sem-escrita.cjs"
 node -e '

@@ -305,6 +305,7 @@ echo "== 18. ensaio com raiz do plugin mostra o destino real =="
 # e com o home vazio, o resolverRaiz cai no nivel plugin. O ensaio tem de mostrar onde o
 # --aplicar VAI gravar (o home), nao a pasta do plugin.
 PLG="$CAIXA/plugin-cx"; mkdir -p "$PLG/scripts" "$PLG/hooks"
+# caixa-sem: scripts/lib/projeto-canonico.cjs — a caixa copia hooks/lib inteira, mas esta bateria nunca carrega memoria-assunto.cjs (unico que exige projeto-canonico, P2 do fork)
 cp "$SETUP_JS" "$PLG/scripts/setup.cjs"; cp -r "$SRC/hooks/lib" "$PLG/hooks/lib"
 printf '# Foco\n' > "$PLG/FOCO.md"; printf '# Estrategia do plugin\n' > "$PLG/ESTRATEGIA.md"
 # O plugin ja tem o slug que o payload registra: se o ensaio lesse o vocabulario do plugin, diria "ja registrado".
