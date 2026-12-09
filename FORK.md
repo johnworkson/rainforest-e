@@ -12,6 +12,7 @@ Instala como `rainforest-mind@rainforest-e`. Só o marketplace mudou de nome. O 
 | 2.3.1 | `/painel` abre só com o **Deixado para depois**. Os outros quadros voltam com `/painel completo`. | #2 |
 | 2.3.2 | Barra acima do prompt escondida por padrão (`/painel mostrar` traz). `foco.cjs avanco` aceita data em negrito. `/feedback` abre Issue no fork. | #4 |
 | 2.3.3 | Memória do assunto no `Agent`: nada em auto mode, só do projeto da sessão; reenvio com o bloco não conta duas vezes no teto (Issue #11). | — |
+| 2.3.4 | Catraca de mutação reconhece o placar do `pytest` (`1 failed, 4 passed in 2.31s`) como prova de que a bateria mediu: mutação legítima rápida não sai mais `pulada (suspeita de corte de shell)` (Issue #14). | — |
 
 ## Trazer novidades do original
 
