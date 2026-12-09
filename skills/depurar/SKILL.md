@@ -24,7 +24,10 @@ que este protocolo previne.
 1. Teste que falha, na costura que alcança o bug.
 2. Invocação de CLI/função com entrada fixa, comparando a saída com uma boa
    conhecida.
-3. Chamada HTTP contra ambiente rodando.
+3. Chamada HTTP contra ambiente rodando, no endereço que o próprio código
+   consome (grep do endpoint no consumidor), nunca num host suposto: "não
+   responde" num host que ninguém usa não prova serviço fora
+   (obs-2026-11-25-rest-sondada-no-host-errado).
 4. Replay de artefato capturado — salvar o payload, registro ou log real e
    reprocessá-lo isolado.
 5. Harness descartável: o mínimo do sistema que exercita o caminho do bug
@@ -60,7 +63,10 @@ uma vez (mostrando a invocação e a saída), que é:
 
 - **Vermelho-capaz** — percorre o caminho real e afirma o **sintoma exato que
   o usuário descreveu**, então fica vermelho neste bug e verde quando corrigido.
-  "Roda sem erro" não serve.
+  "Roda sem erro" não serve. Falha relatada por quem testou se reproduz com o
+  estado e os parâmetros **do momento do teste**: pergunte quando e com quais
+  parâmetros, e separe o que a evidência colhida agora prova do que prova sobre
+  aquele momento (diagnostico-pelo-estado-atual-nao-pelo-momento-do-teste).
 - **Determinístico** — mesmo veredito toda vez (intermitente: taxa alta e
   fixada).
 - **Rápido** — segundos.
@@ -89,6 +95,14 @@ Gerar **3 a 5 hipóteses ranqueadas antes de testar qualquer uma** — hipótese
 dela. Cada uma precisa ser falseável, com a previsão enunciada: "se X é a
 causa, mudar Y faz o bug sumir". Sem previsão enunciável é palpite: descarta
 ou afia.
+
+**Diagnóstico cego, em paralelo.** Ao abrir esta fase, despache em background
+um `general-purpose` sonnet que recebe **só o sintoma e o repro**, nunca a sua
+hipótese, e escreva as suas enquanto ele roda. Discordância se resolve rodando
+uma checagem cujo resultado muda conforme a causa real, nunca relendo código.
+Prompt e procedimento: `references/diagnostico-cego.md`. Sem a ferramenta
+Agent (subagente `depurador`), pule e avise no relato: o passo é de quem
+despachou.
 
 **Saída ruim de modelo: a entrega vem antes da capacidade.** Quando o
 sintoma é "o prompt automatizado devolveu coisa incompleta ou estranha", a

@@ -16,8 +16,18 @@ const {
 } = require("./tokens-comando.cjs");
 const { normalizarComando } = require("./palavra-bash.cjs");
 
-// `cd X` isolado num segmento do encadeamento.
-const CD = /^\s*cd\s+(?:--\s+)?(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*$/;
+// `cd X` isolado num segmento do encadeamento. #736 (zerar-issues-19, D1): um
+// comentario no fim (`cd X #c`) faz parte da sintaxe, nos seis movedores: o `#`
+// depois de espaco abre comentario no bash e no PowerShell, e sem isto a regex nao
+// casava, o `cd` nao movia e o comando de baixo era julgado no cwd de antes.
+// `cd a#b` segue com destino `a#b`: o destino sem aspas nao tem espaco.
+// So espaco e tab antes do `#`, e nunca escapado (primeira volta do revisor do fluxo):
+// `cd W\ #c` e `cd W<NBSP>#c` nao abrem comentario no bash, o `cd` falha e o cwd
+// fica. Na duvida a regex nao casa, e o segmento segue nao-movedor, como antes.
+// O comentario e o ULTIMO grupo de captura das seis (segunda volta do revisor do
+// fluxo): `resolverMovedor` o tira antes de procurar subshell (`cd X # (x)`) e, na
+// leitura antiga, marca o movedor com comentario como incerto.
+const CD = /^\s*cd\s+(?:--\s+)?(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))((?<![\\`])[ \t]+#.*)?\s*$/;
 // `command`/`builtin` na frente do nome (`command cd X`, `builtin cd X`) e
 // uma barra invertida colada no proprio nome (`\cd X`, escapa alias/funcao)
 // so mudam COMO o comando seguinte e resolvido — nao criam processo novo, o
@@ -45,10 +55,10 @@ const GIT_DIR_EXPLICITO = /\bgit\b[^\n;&|]*?(?:-C|--work-tree(?:=|\s+))\s*(?:"([
 const SEPARADORES = /&&|\|\||;|\n|\||(?<![><|])&(?!&|>)/;
 // `pushd X`: muda o cwd corrente igual `cd X`, mas empilha o cwd de antes
 // para o `popd` desfazer (H2, rodada 5 do lote 3).
-const PUSHD = /^\s*pushd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*$/;
+const PUSHD = /^\s*pushd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))((?<![\\`])[ \t]+#.*)?\s*$/;
 // `popd`: volta ao cwd de antes do ultimo `pushd`. Aceita o `-n` ("nao
 // re-imprime a pilha"), que nao muda o alvo.
-const POPD = /^\s*popd(?:\s+-n)?\s*$/;
+const POPD = /^\s*popd(?:\s+-n)?((?<![\\`])[ \t]+#.*)?\s*$/;
 // Equivalentes do PowerShell a `cd`/`pushd`/`popd` (R3, rodada 9, lote 3,
 // 2026-09-04): `Set-Location` (e os alias `sl`, `chdir` — `cd` ja casa no
 // `CD` acima, mesma sintaxe) aceita `-Path`/`-LiteralPath` explicito ou o
@@ -60,9 +70,67 @@ const POPD = /^\s*popd(?:\s+-n)?\s*$/;
 // inteiro `-Path:X` cai na alternativa posicional e vira o "destino"
 // literal (comeca com `-`, nunca existe em disco), fabricando um cwd
 // inexistente com incerto:false.
-const SET_LOCATION = /^\s*(?:Set-Location|sl|chdir)\s+(?:-(?:Path|LiteralPath)(?:\s+|:))?(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*$/i;
-const PUSH_LOCATION = /^\s*Push-Location\s+(?:-(?:Path|LiteralPath)(?:\s+|:))?(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*$/i;
-const POP_LOCATION = /^\s*Pop-Location\s*$/i;
+const SET_LOCATION = /^\s*(?:Set-Location|sl|chdir)\s+(?:-(?:Path|LiteralPath)(?:\s+|:))?(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))((?<![\\`])[ \t]+#.*)?\s*$/i;
+const PUSH_LOCATION = /^\s*Push-Location\s+(?:-(?:Path|LiteralPath)(?:\s+|:))?(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))((?<![\\`])[ \t]+#.*)?\s*$/i;
+const POP_LOCATION = /^\s*Pop-Location((?<![\\`])[ \t]+#.*)?\s*$/i;
+// #736 (zerar-issues-19, revisao de seguranca automatica do commit de313a38): o escape
+// que impede o `#` de abrir comentario depende do dialeto. No PowerShell a contrabarra e
+// literal (`Set-Location C:\p\ #c` move para `C:\p\`, caminho comum no Windows) e so a
+// crase escapa. As constantes acima recusam as duas, o lado seguro para o bash e para
+// dialeto desconhecido; estas sao a leitura do PowerShell, escolhida em `resolverMovedor`.
+// #736 (zerar-issues-19, revisao de seguranca automatica do commit 28ae02cd): onde o
+// comentario comeca no segmento CRU. Primeiro `#` fora de aspas, sem escape, depois de
+// espaco ou tab (as mesmas condicoes das regex dos movedores). Mapear o texto
+// normalizado de volta por `lastIndexOf` falhava quando a normalizacao mexia no
+// comentario (`cd M # a 2>x (b)`). -1 quando nao ha.
+function inicioDoComentarioCru(seg, ehPowerShell) {
+  const esc = ehPowerShell ? "`" : "\\";
+  let aspa = null;
+  for (let i = 0; i < seg.length; i++) {
+    const c = seg[i];
+    if (aspa === "'") { if (c === "'") aspa = null; continue; }
+    if (c === esc) { i++; continue; }
+    if (aspa === '"') { if (c === '"') aspa = null; continue; }
+    if (c === "'" || c === '"') { aspa = c; continue; }
+    if (c === "#" && i > 0 && (seg[i - 1] === " " || seg[i - 1] === "\t")) return i;
+  }
+  return -1;
+}
+// O último segmento é o `)` ou o `}` que fecha um grupo, e entre ele e o `&` só há espaço ou
+// tab: o `&` põe o grupo em segundo plano (`{ cd X; } & y`, `(cd X) & y`). Com `;` ou quebra
+// de linha no meio (`if ($x) { 1 }; & $g add -A`), o `&` é o call operator do PowerShell
+// (revisor do fluxo, volta 2). Só vale no bash: no PowerShell o `&` depois de `}` é sempre o
+// call operator, mesmo com só espaço no meio (volta 3), e quem chama nem consulta aqui.
+function fechaGrupo(segmentos, cmd, fimDoGrupo, i) {
+  const ultimo = segmentos[segmentos.length - 1];
+  if (ultimo !== ")" && ultimo !== "}") return false;
+  return fimDoGrupo >= 0 && /^[ \t]*$/.test(cmd.slice(fimDoGrupo + 1, i));
+}
+// #746 (D2): no bash, o destino sem aspas que termina em barra (`cd M\ `) é `M` mais o que
+// vem depois da barra (espaço, tab, nada), que a regex do movedor não vê. No PowerShell a
+// barra não escapa nada. Só a barra ÍMPAR do fim escapa o que vem depois: `cd M\\ ` é `M\`,
+// e o bash move de verdade (revisor do fluxo, 4ª volta).
+function destinoComBarraNoFim(destino, semAspas, ehPowerShell) {
+  if (ehPowerShell || destino !== semAspas || typeof destino !== "string") return false;
+  const barras = destino.length - destino.replace(/\\+$/, "").length;
+  return barras % 2 === 1;
+}
+
+// Quantas contrabarras seguidas há logo antes de `pos` (a leitura antiga não marca escape; #752).
+function barrasAntesDe(cmd, pos) {
+  let n = 0;
+  while (pos - n - 1 >= 0 && cmd[pos - n - 1] === "\\") n += 1;
+  return n;
+}
+
+// O `|` em `i` é o de um `>|` (noclobber): colado num `>` com número par de contrabarras antes.
+// Os segmentadores dos gates de `gh` usam a mesma regra, para casar o texto com o desta lib (#752).
+function pipeDeNoclobber(cmd, i) {
+  return cmd[i] === "|" && cmd[i - 1] === ">" && barrasAntesDe(cmd, i - 1) % 2 === 0;
+}
+const paraPowerShell = (re) => new RegExp(re.source.split("(?<![\\\\`])").join("(?<!`)"), re.flags);
+const MOVEDORES_BASH = { CD, PUSHD, POPD, SET_LOCATION, PUSH_LOCATION, POP_LOCATION };
+const MOVEDORES_POWERSHELL = Object.fromEntries(Object.entries(MOVEDORES_BASH).map(([k, re]) => [k, paraPowerShell(re)]));
 
 // Expansao de chaves no INICIO do segmento (#530, D1): `{cd,X} && ...` roda
 // `cd X` no bash — a chave expande antes de o comando rodar. So vale sem espaco,
@@ -153,25 +221,266 @@ function fimDaExpansaoDeChaves(cmd, i) {
   return -1;
 }
 
+// Dialeto do texto de dentro de um wrapper de string (#736, D3 da zerar-issues-18).
+// Só quando quem chamou é bash: o desempacotador (`desempacotarWrapperDeString`)
+// tira as aspas pelas regras do bash, então o texto de dentro só é fiel quando a
+// linha de fora é bash. Aí `bash -c`/`eval` seguem o bash, `pwsh -Command`/`iex`/`&`
+// o PowerShell, e o resto (`cmd /c`, nome desconhecido) a leitura sem escape de
+// antes do #736. Com o PowerShell por fora, o texto vem desaspado pelo bash
+// (`'a''b'` vira `ab`, não `a'b`) e ler escape nele esconderia o que a leitura
+// antiga via (`bash -c 'echo \''; git add -A'`): fica a leitura sem escape.
+const WRAPPER_BASH = new Set(["bash", "sh", "zsh", "ksh", "dash", "ash", "eval"]);
+const WRAPPER_POWERSHELL = new Set(["pwsh", "powershell", "iex", "invoke-expression", "&"]);
+function dialetoDoWrapper(nome, dialetoDeFora) {
+  if (dialetoDeFora !== "bash") return "sem-escape";
+  const n = String(nome || "").replace(/^.*[\\/]/, "").toLowerCase().replace(/\.exe$/, "");
+  if (WRAPPER_BASH.has(n)) return "bash";
+  if (WRAPPER_POWERSHELL.has(n)) return "powershell";
+  return "sem-escape";
+}
+
+/**
+ * Continuação de linha como o dialeto lê (#736, D1 e D2 da zerar-issues-18):
+ * no bash, contrabarra ímpar + quebra some fora de aspas e em aspas duplas; no
+ * PowerShell, a crase + quebra. Não junta dentro de aspas simples, de `$'...'`
+ * (bash) nem de comentário: ali a contrabarra é literal e a quebra fecha o
+ * comentário (`echo hi #x\` + quebra + `git add -A` roda o `git`). O texto
+ * fora das continuações sai intacto, para os segmentos continuarem casando por
+ * texto com os de `gate-fechar-issue.cjs`.
+ *
+ * É também o único lugar que decide o que é comentário, trecho neutro e começo
+ * de `$'`: devolve `classe`, uma `CLASSE` por caractere de `texto` (a quebra que
+ * fecha o comentário de linha fica fora), e o segmentador só obedece.
+ * Revisão de segurança do commit 8ffea4b2: `#` dentro de crase ou de `${...}`
+ * não abre comentário que passe do fechamento (`` echo `echo #`; git add -A ``,
+ * `echo ${x:-a #}; git add -A`), `#` colado a `)` está no meio da palavra
+ * (`echo $(true)#; git add -A`), e no PowerShell `<# ... #>` fecha no `#>`, não
+ * na quebra (`echo <# x #>; git add -A`). Nos quatro o shell roda o `git`.
+ */
+// Classe de cada caractere do texto colapsado, para o segmentador.
+const CLASSE = { normal: 0, comentario: 1, neutro: 2, ansi: 3 };
+
+function colapsaContinuacaoDoDialeto(cmd, dialeto) {
+  const esc = dialeto === "powershell" ? "`" : "\\";
+  let saida = "", aspa = null, dolares = 0, incerto = false;
+  // Aninhamento de `${`, crase e `$(` em pilha, na ordem em que abriram: o `#`
+  // obedece ao mais interno (revisão de segurança do commit 6f2abe19).
+  const pilha = [];
+  const topo = () => pilha[pilha.length - 1];
+  // Dentro de crase o bash acha a crase de fechamento antes de olhar `$(` e `${`:
+  // ela fecha tudo o que abriu depois da crase aberta (`` `echo $(echo # `; x ``
+  // roda o `x`; revisão de segurança do commit 8a5bdc2c).
+  const fechaCrase = () => { const k = pilha.lastIndexOf("`"); if (k >= 0) { pilha.length = k; return true; } return false; };
+  const alternaCrase = () => { if (!fechaCrase()) pilha.push("`"); };
+  const classe = [];
+  const emite = (s, k = CLASSE.normal) => {
+    saida += s;
+    for (let j = 0; j < s.length; j += 1) classe.push(k);
+  };
+  for (let i = 0; i < cmd.length; i += 1) {
+    const c = cmd[i];
+    // `$` seguidos sem escape antes deste caractere: `$$` é o PID, então o `$`
+    // de `$${` ou `$$'` fecha o par e não abre `${` nem `$'` (revisão de
+    // segurança do commit a0b55385).
+    const dolaresAntes = dolares;
+    dolares = 0;
+    if (aspa === "#" || aspa === "#?") {
+      if (c === "\n") { aspa = null; emite(c); continue; }
+      if (aspa === "#?" && c === "`" && dialeto === "bash") alternaCrase();
+      if (aspa === "#?" && c === "}" && topo() === "{") pilha.pop();
+      emite(c, aspa === "#" ? CLASSE.comentario : CLASSE.neutro);
+      continue;
+    }
+    if (aspa === "#`") {
+      // comentário dentro de crase: o bash o fecha na crase sem escape, que fecha a
+      // substituição; crase com contrabarra antes é literal ali dentro
+      if (c === "\\" && i + 1 < cmd.length) { emite(c + cmd[i + 1], CLASSE.comentario); i += 1; continue; }
+      if (c === "`") { aspa = null; fechaCrase(); emite(c); continue; }
+      if (c === "\n") { aspa = null; incerto = true; emite(c); continue; }
+      emite(c, CLASSE.comentario);
+      continue;
+    }
+    if (aspa === "<#") {
+      if (c === "#" && cmd[i + 1] === ">") { emite("#>", CLASSE.comentario); i += 1; aspa = null; } else emite(c, CLASSE.comentario);
+      continue;
+    }
+    if (aspa === "'") { if (c === "'") aspa = null; emite(c); continue; }
+    if (aspa === "$'") {
+      if (c === "\\" && i + 1 < cmd.length) { emite(c + cmd[i + 1]); i += 1; continue; }
+      if (c === "'") aspa = null;
+      emite(c);
+      continue;
+    }
+    if (c === esc && i + 1 < cmd.length) {
+      const prox = cmd[i + 1];
+      if (prox === "\n") { i += 1; continue; }
+      if (prox === "\r" && cmd[i + 2] === "\n") { i += 2; continue; }
+      emite(c + prox);
+      i += 1;
+      continue;
+    }
+    if (aspa === '"') { if (c === '"') aspa = null; emite(c); continue; }
+    const dolarLivre = dolaresAntes % 2 === 0;
+    if (c === '"' || c === "'") aspa = c;
+    else if (c === "$" && cmd[i + 1] === "'" && dialeto === "bash" && dolarLivre) {
+      aspa = "$'";
+      emite("$", CLASSE.ansi);
+      emite("'");
+      i += 1;
+      continue;
+    }
+    else if (c === "$" && cmd[i + 1] === "{" && dolarLivre) { pilha.push("{"); emite("${"); i += 1; continue; }
+    // `$((` e `((` são aritmética: o `#` dentro é literal (revisão do fluxo, achado 3).
+    else if (c === "$" && cmd[i + 1] === "(" && cmd[i + 2] === "(" && dolarLivre) { pilha.push("(("); emite("$(("); i += 2; continue; }
+    else if (c === "(" && cmd[i + 1] === "(" && dialeto === "bash" && abreComentario(saida, esc)) { pilha.push("(("); emite("(("); i += 1; continue; }
+    else if (c === ")" && cmd[i + 1] === ")" && topo() === "((") { pilha.pop(); emite("))"); i += 1; continue; }
+    else if (c === "$" && cmd[i + 1] === "(" && dolarLivre) { pilha.push("("); emite("$("); i += 1; continue; }
+    else if (c === "}" && topo() === "{") pilha.pop();
+    else if (c === ")" && topo() === "(") pilha.pop();
+    else if (c === "`" && dialeto === "bash") alternaCrase();
+    // `<#` só abre comentário de bloco no começo de token (revisão do fluxo, achado 4)
+    else if (c === "<" && cmd[i + 1] === "#" && dialeto === "powershell" && abreComentario(saida, esc)) { aspa = "<#"; emite("<#", CLASSE.comentario); i += 1; continue; }
+    else if (c === "#" && !incerto && (topo() === "{" || topo() === "((")) {
+      // dentro de `${...}` o `#` é literal: não abre nada, e a aspa segue contando
+    }
+    else if (c === "#" && abreComentario(saida, esc)) {
+      // Leitura exata enquanto crase e `${` fecham na mesma linha: dentro de crase o
+      // comentário fecha na crase; fora, na quebra. Quando uma quebra chega com
+      // crase ou `${` abertos (construção em várias linhas, ou crase solta num
+      // corpo de heredoc executado), a leitura pode ter errado o fechamento: dali
+      // em diante o `#` deixa o resto da linha NEUTRO (aspa não conta, a fronteira
+      // separa) e o comando sai `incerto`, para quem deduz o cwd não confiar num
+      // `cd` que pode ser texto entre aspas (revisões de segurança dos commits
+      // a0b55385 e bcd7e602).
+      if (incerto) { aspa = "#?"; emite(c, CLASSE.neutro); continue; }
+      // crase em qualquer nível manda: o comentário fecha na próxima crase sem escape
+      aspa = pilha.includes("`") ? "#`" : "#";
+      if (pilha.length > 1) incerto = true;
+      emite(c, CLASSE.comentario);
+      continue;
+    }
+    if (c === "\n" && pilha.length > 0) incerto = true;
+    emite(c);
+    if (c === "$") dolares = dolaresAntes + 1;
+  }
+  return { texto: saida, classe, incerto };
+}
+
+// `#` abre comentário no começo de palavra: começo do texto, ou depois de
+// espaço, `;`, `&`, `|` ou `(` que não foi escapado. `a#b`, `$#`, `${#x}`, `=#`,
+// `$(x)#` e `<(x)#` não abrem. Depois de `<` e `>` também não: o bash recusa a
+// linha (`echo a >#x`), e na dúvida a leitura que separa é a que não esconde.
+function abreComentario(antes, esc) {
+  if (antes === "") return true;
+  // O espaço depende do dialeto (revisão do fluxo, achado 2, medido em 2026-11-25):
+  // no bash é só espaço, tab e quebra (CR, NBSP e BOM são letra); no PowerShell é o
+  // \s do JavaScript mais U+0085, menos o BOM (NBSP, FF, VT, U+2003 e U+3000 contam).
+  const ch = antes[antes.length - 1];
+  const c0 = ch.charCodeAt(0);
+  const psEspaco = (/\s/.test(ch) || c0 === 0x85) && c0 !== 0xfeff;
+  const espaco = esc === "`" ? psEspaco : /[ \t\n]/.test(ch);
+  if (!espaco && !/[;&|(]/.test(ch)) return false;
+  // Corrida ímpar do caractere de escape antes do delimitador: ele foi escapado.
+  let k = antes.length - 2, n = 0;
+  while (k >= 0 && antes[k] === esc) { n += 1; k -= 1; }
+  return n % 2 === 0;
+}
+
 /**
  * Quebra a linha de comando em segmentos respeitando aspas.
  *
  * Similares a `tokensComAspas`, mas opera sobre separadores de comando
  * (`;`, `&&`, `||`, `|`) em vez de espaçamento de tokens.
  * Aspas simples e duplas protegem separadores do inside.
+ *
+ * #736 (zerar-issues-18): lê escape, `$'...'` e comentário como o dialeto
+ * (`opcoes.dialeto`: "bash", "powershell" ou "sem-escape"; sem ele, "powershell" com
+ * `ehPowerShell` e "bash" sem). No bash, contrabarra escapa o caractere seguinte
+ * fora de aspas e em aspas duplas, e `$'...'` é aspa em que a contrabarra escapa
+ * a própria aspa; no PowerShell, a crase faz o papel da contrabarra e `$'` não é
+ * aspa. Nos dois, `#` em começo de palavra abre comentário até a quebra, e aspa
+ * dentro dele não conta. Antes, `echo $'\' <<'A''` + quebra + `git add -A` e
+ * `echo hi # don't` + quebra + `git add -A` liam uma aspa aberta e engoliam a
+ * linha de baixo, que o shell executa. O "sem-escape" mantém a leitura antiga, sem
+ * escape nem comentário. O texto de cada segmento continua um trecho do comando:
+ * só a fronteira muda.
  */
-function segmentosComAspas(cmd, ehPowerShell = false) {
-  // Tarefa 13 (#309, revisao 2): mesmo colapso de continuacao de linha que
-  // `segmentosParaGate` (gate-fechar-issue.cjs) aplica — as duas funcoes
-  // dividem `\n` cru da MESMA forma (fronteira incondicional), entao as
-  // duas precisam do mesmo preprocessamento para os segmentos casarem por
-  // TEXTO (ver docblock de `cwdDoSegmento` em gate-fechar-issue.cjs).
-  cmd = colapsaContinuacaoDeLinhaNoTopo(cmd);
+// Leitura forçada (D4): `lib/duas-leituras.cjs` roda o gate de novo com a leitura
+// antiga ("sem-escape" em toda chamada), que é a da base de antes do #736. O gate
+// barra se qualquer das duas barrar.
+let leituraAntiga = false;
+function definirLeituraAntiga(ligada) { leituraAntiga = ligada === true; }
+// Quem chama com o PowerShell ligado onde a base chamava sem ele (os gates de staging
+// e de mensagem de commit, desde a D3) consulta isto para chamar como a base na
+// leitura antiga (terceira volta do revisor do fluxo, achado 1).
+function emLeituraAntiga() { return leituraAntiga; }
+// Roda `fn` com a leitura antiga e devolve o resultado. Para os gates fora da D4
+// (`gate-fechar-issue`, `gate-subagente-sem-gh`, `gate-publicacao-destino`): eles
+// segmentam a linha com o próprio segmentador, o da base, e buscam o cwd de cada
+// segmento no mapa de `cwdPorSegmento`; o mapa tem de sair da mesma leitura. Com a
+// nova, `<# x #>; cd X` no PowerShell lia o `#>` como comentário do bash e perdia o
+// `cd` (quarta volta do revisor do fluxo, achado 1).
+function comLeituraAntiga(fn) {
+  const antes = leituraAntiga;
+  leituraAntiga = true;
+  try { return fn(); } finally { leituraAntiga = antes; }
+}
+
+function segmentosComAspas(cmd, ehPowerShell = false, opcoes = {}) {
+  const dialeto = leituraAntiga ? "sem-escape" : (opcoes.dialeto || (ehPowerShell ? "powershell" : "bash"));
+  // "sem-escape": a leitura de antes do #736 (continuação do bash, sem escape nem comentário).
+  const leEscape = dialeto !== "sem-escape";
+  const esc = dialeto === "powershell" ? "`" : "\\";
+  // Tarefa 13 (#309, revisao 2): o colapso de continuacao de linha vem antes da
+  // segmentacao, como em `segmentosParaGate` (gate-fechar-issue.cjs), para os
+  // segmentos casarem por TEXTO (ver docblock de `cwdDoSegmento` la).
+  // O colapso é quem decide o que é comentário, trecho neutro e começo de `$'`;
+  // aqui só se obedece a `classe`, para as duas leituras não divergirem.
+  let classe = [], leituraIncerta = false;
+  if (leEscape) ({ texto: cmd, classe, incerto: leituraIncerta } = colapsaContinuacaoDoDialeto(String(cmd), dialeto));
+  else cmd = colapsaContinuacaoDeLinhaNoTopo(cmd);
   const segmentos = [];
+  const fins = [];
   let atual = "", aspa = null;
+  // Posição do último `)` ou `}` que virou segmento (o `&` só fecha o grupo colado a ele).
+  let fimDoGrupo = -1;
+  // Posições que o escape tornou literais (`\>` antes de `|` é pipeline; `\\>|` não).
+  const escapados = new Set();
+  // A linha veio do PowerShell (no dialeto ou só na ferramenta, quando a leitura antiga segmenta
+  // como o bash): ali `} & x` é o call operator, nunca segundo plano (revisor do fluxo, volta 3).
+  const doPowerShell = ehPowerShell || opcoes.ferramentaPowerShell === true;
+  // #752: os gates de `gh` pedem o `>|` lido como redirecionamento também na leitura antiga (fora do PowerShell).
+  const noclobber = leEscape || (opcoes.noclobber === true && !doPowerShell);
 
   for (let i = 0; i < cmd.length; i += 1) {
     const c = cmd[i];
+
+    if (!leEscape) {
+      // sem leitura de escape: direto para a cadeia de aspas e fronteiras abaixo
+    } else if (classe[i] === CLASSE.comentario) {
+      // comentário: nem aspa nem fronteira
+      atual += c;
+      continue;
+    } else if (classe[i] === CLASSE.neutro && (c === '"' || c === "'" || c === esc || c === "$")) {
+      // trecho neutro: aspa e escape não contam; fronteira segue pela cadeia abaixo
+      atual += c;
+      continue;
+    } else if (aspa === "$'") {
+      if (c === "\\" && i + 1 < cmd.length) { atual += c + cmd[i + 1]; i += 1; continue; }
+      if (c === "'") aspa = null;
+      atual += c;
+      continue;
+    } else if (c === esc && aspa !== "'" && i + 1 < cmd.length) {
+      atual += c + cmd[i + 1];
+      escapados.add(i + 1);
+      i += 1;
+      continue;
+    } else if (!aspa && classe[i] === CLASSE.ansi) {
+      aspa = "$'";
+      atual += "$'";
+      i += 1;
+      continue;
+    }
 
     if (aspa) {
       // Dentro de aspas: só sair da aspa ou adicionar caractere
@@ -183,6 +492,12 @@ function segmentosComAspas(cmd, ehPowerShell = false) {
       // Entrar em aspa
       aspa = c;
       atual += c;
+    } else if (noclobber && c === '|' && cmd[i - 1] === '>' && !escapados.has(i - 1) && (leEscape || barrasAntesDe(cmd, i - 1) % 2 === 0)) {
+      // `>|` (noclobber) é redirecionamento: o `|` não separa, e a palavra seguinte é o arquivo
+      // (`echo a >| cd M` grava em `cd`). `\>|` é um `>` literal seguido de pipeline
+      // (revisor do fluxo, voltas 1 e 2, e revisão de segurança do commit 123a5dfb).
+      // A leitura antiga continua cortando ali, como a base: `>|git add -A` barra (D4).
+      atual += c;
     } else if (i + 1 < cmd.length && OPERADORES_DE_DOIS.has(c + cmd[i + 1])) {
       // `|&` (#309, achado 1, revisao 2): fronteira de DOIS caracteres — o
       // `&` NAO pode sobrar como primeiro token do segmento seguinte, senao
@@ -190,6 +505,7 @@ function segmentosComAspas(cmd, ehPowerShell = false) {
       // em `tokens-comando.cjs`.
       if (atual.trim()) {
         segmentos.push(atual);
+        fins.push("|");
       }
       i++;
       atual = "";
@@ -203,6 +519,12 @@ function segmentosComAspas(cmd, ehPowerShell = false) {
       // Separador encontrado fora de aspas
       if (atual.trim()) {
         segmentos.push(atual);
+        fins.push(
+          // O `|` de `>|` só chega aqui na leitura antiga, e ali não é pipeline (revisor, volta 1).
+          // Com a opção `noclobber` (#752), só chega o de `\>|`, que é pipeline como no bash.
+          (c === '&' && cmd[i + 1] === '&') || (c === '|' && cmd[i + 1] === '|') ? "e"
+            : c === '|' && !(cmd[i - 1] === '>' && !escapados.has(i - 1) && !(noclobber && !leEscape)) ? "|" : ";",
+        );
       }
       // Pula o separador (um ou dois caracteres)
       if (c === '&' && cmd[i + 1] === '&') i++;
@@ -215,7 +537,7 @@ function segmentosComAspas(cmd, ehPowerShell = false) {
       cmd[i - 1] !== '>' &&
       cmd[i - 1] !== '<' &&
       cmd[i - 1] !== '|' &&
-      atual.trim() !== ''
+      (atual.trim() !== '' || (!doPowerShell && fechaGrupo(segmentos, cmd, fimDoGrupo, i)))
     ) {
       // `&` simples (job em background) tambem separa (K1) — exceto colado
       // em `&&` (branco acima), `&>`, ou depois de `>`/`<`/`|` (`>&`, `<&`,
@@ -231,6 +553,11 @@ function segmentosComAspas(cmd, ehPowerShell = false) {
       // rodar, e o novo caso PowerShell do achado nunca disparava.
       if (atual.trim()) {
         segmentos.push(atual);
+        fins.push("&");
+      } else {
+        // `{ ...; } &` e `(...) &` (revisor do fluxo, volta 1): o `&` fecha o grupo que
+        // acabou de virar segmento, em vez de grudar no comando seguinte.
+        fins[fins.length - 1] = "&";
       }
       atual = "";
     } else if (c === "{" && ehPrefixoDePosicaoDeComando(atual) && expansaoDeChavesDeComando(cmd.slice(i), ehPowerShell)) {
@@ -270,8 +597,11 @@ function segmentosComAspas(cmd, ehPowerShell = false) {
       // da travessia da mesma forma que contaminava antes, grudado.
       if (atual.trim()) {
         segmentos.push(atual);
+        fins.push(";");
       }
       segmentos.push(c);
+      if (c === ")" || c === "}") fimDoGrupo = i;
+      fins.push(";");
       atual = "";
     } else {
       atual += c;
@@ -280,8 +610,20 @@ function segmentosComAspas(cmd, ehPowerShell = false) {
 
   if (atual.trim()) {
     segmentos.push(atual);
+    fins.push(";");
   }
+  // #746 (D1): o separador que fechou cada segmento: "|" pipeline, "&" segundo plano, "e"
+  // `&&`/`||`, ";" o resto (`;`, quebra de linha, parêntese, chave, fim da linha). Fora da
+  // enumeração, para quem compara a lista de segmentos não ver diferença.
+  Object.defineProperty(segmentos, "fins", { value: fins, enumerable: false });
 
+  // Aspa aberta no fim, ou separador escapado no alvo de redirecionamento: esta
+  // leitura pode juntar texto que o shell separa. Não há remendo aqui: quem cobre é
+  // a leitura antiga, que o gate roda também (`lib/duas-leituras.cjs`, D4).
+
+  // Leitura incerta de crase ou `${` (ver `colapsaContinuacaoDoDialeto`): quem deduz
+  // cwd pelos segmentos trata a linha como incerta.
+  if (leituraIncerta) segmentos.incerto = true;
   return segmentos;
 }
 
@@ -382,7 +724,9 @@ function semRedirecionamentos(seg) {
     }
     if (c === "\\") { saida += seg.slice(i, i + 2); i += 1; continue; }
     if (c === '"' || c === "'") { aspa = c; saida += c; continue; }
-    const m = /^(?:\d+|&)?(?:>>?|<<?<?)(?:&(?:\d+|-))?/.exec(seg.slice(i));
+    // `>& arquivo` (revisor do fluxo, volta 2): o `&` sem número é a forma antiga de `&>`, e o
+    // destino é a palavra seguinte.
+    const m = /^(?:\d+|&)?(?:>\||>>?|<<?<?)(?:&(?:\d+|-)?)?/.exec(seg.slice(i));
     const ehDescritor = /^\d/.test(m ? m[0] : "");
     if (!m || (ehDescritor && i > 0 && !/[\s;&|()]/.test(seg[i - 1]))) {
       saida += c;
@@ -467,6 +811,94 @@ function normalizarMsys(caminho, plataforma = process.platform) {
   return `${m[1]}:${m[2] || "/"}`;
 }
 
+// #743 (zerar-issues-20, D1/D2): `cd`/`pushd` com opcao antes do destino. O shell segue
+// algumas opcoes com certeza (o destino e o mesmo de `cd M`, e o mapa sai igual) e outras
+// nao: o resultado depende da plataforma ou do parametro, e o movedor fica INCERTO.
+// Medido no main 41165e1e (tabela do design). So o PowerShell le `-L`/`-Pat` como prefixo
+// de `-LiteralPath`/`-Path`; no bash o `cd` aceita so `-L`, `-P`, `-e` e `--`.
+const OPCAO_CD_BASH = /^-[LPe]+$/;
+const ehParametroDeCaminho = (n) => (n.length >= 1 && "literalpath".startsWith(n)) || (n.length >= 3 && "path".startsWith(n));
+const NOME_COM_OPCAO = /^(\s*)(cd|pushd|Set-Location|sl|chdir|Push-Location)(\s+)/i;
+const NOME_SO_POWERSHELL = /^(Set-Location|sl|chdir|Push-Location)$/i;
+// Primeira volta do revisor do fluxo: o bash so separa palavra com espaco e tab (NBSP, FF e
+// VT colam na palavra, e `cd -P<NBSP>M` falha com rc 2); o PowerShell separa com qualquer
+// branco. E no PowerShell o travessao tambem abre parametro (`cd –L M` move), como em
+// `gate-worktree.cjs`.
+const PALAVRA_BASH = /^[^ \t]+/;
+const BRANCO_BASH = /^[ \t]+/;
+const PALAVRA_PS = /^\S+/;
+const BRANCO_PS = /^\s+/;
+const TRAVESSAO_PS = /^[–—―]/;
+const SO_ESPACO_TAB = /^[ \t]+$/;
+const BRANCO_QUE_O_BASH_NAO_CONTA = /[^\S \t\n]/;
+/**
+ * Tira as palavras de opcao entre o nome do movedor e o destino. Devolve `{ seg, incerto }`:
+ * `seg` e o movedor sem opcao, e `incerto` marca opcao que o shell nao segue como a
+ * versao sem ela. Sem destino, devolve o `seg` original intacto (`cd -P`, `pushd --`).
+ */
+function semOpcoesDoMovedor(seg, ehPowerShell) {
+  const m = seg.match(NOME_COM_OPCAO);
+  if (!m) return { seg, incerto: false };
+  const nome = m[2];
+  const ehPs = ehPowerShell || NOME_SO_POWERSHELL.test(nome);
+  // No bash, `CD` e `Pushd` nao sao o `cd`/`pushd`: ficam como estao.
+  if (!ehPs && nome !== nome.toLowerCase()) return { seg, incerto: false };
+  // Segunda volta do revisor do fluxo: no bash so espaco e tab separam o nome da opcao
+  // (`cd<NBSP>-P M` e comando inexistente, rc 127, e o shell fica).
+  if (!ehPs && !SO_ESPACO_TAB.test(m[3])) return { seg, incerto: false };
+  const minusc = nome.toLowerCase();
+  const PALAVRA = ehPs ? PALAVRA_PS : PALAVRA_BASH;
+  const BRANCO = ehPs ? BRANCO_PS : BRANCO_BASH;
+  const lerPalavra = (r) => { const w = r.match(PALAVRA); return w ? (ehPs ? w[0].replace(TRAVESSAO_PS, "-") : w[0]) : null; };
+  let resto = seg.slice(m[0].length);
+  let incerto = false;
+  let valorDoParametro = null;
+  let caminhos = 0;
+  for (;;) {
+    const p = resto.match(PALAVRA);
+    if (!p) break;
+    const palavra = lerPalavra(resto);
+    if (!palavra.startsWith("-")) break;
+    const depois = resto.slice(p[0].length);
+    if (palavra === "--") {
+      resto = depois.replace(BRANCO, "");
+      // Segunda volta do revisor do fluxo: `cd -- -- M` e `cd -P -- -x M` sao argumento
+      // a mais (o bash e o PowerShell recusam e ficam). O segmento volta intacto, como na base.
+      // Revisao de seguranca automatica do commit ea10bfd0: com UMA palavra so depois do
+      // `--` (`cd -P -- -x`), ela e o destino (`-x` e um diretorio, e o bash move): o
+      // movedor segue com esse destino e fica INCERTO, nunca o cwd de antes com certeza.
+      const seguinte = lerPalavra(resto);
+      if (seguinte !== null && seguinte.startsWith("-")) {
+        const temOutra = /\S/.test(resto.slice(seguinte.length).replace(/^\s+#[\s\S]*$/, ""));
+        if (temOutra) return { seg, incerto: false };
+        return { seg: m[1] + nome + " " + resto, incerto: true };
+      }
+      if (caminhos > 0) incerto = true;
+      break;
+    }
+    if (ehPs) {
+      const q = palavra.match(/^-([^:]*)(?::([\s\S]*))?$/);
+      if (!ehParametroDeCaminho(q[1].toLowerCase())) incerto = true;
+      else {
+        // Segunda volta do revisor do fluxo: o PowerShell recusa o parametro de caminho
+        // repetido ou combinado (`cd -L -L M`, `cd -L -Pat M`) e fica onde estava.
+        caminhos += 1;
+        if (caminhos > 1) incerto = true;
+        if (q[2]) { valorDoParametro = q[2] + depois; resto = ""; break; }
+      }
+    } else if (minusc !== "cd" || !OPCAO_CD_BASH.test(palavra)) {
+      incerto = true;
+    }
+    resto = depois.replace(BRANCO, "");
+  }
+  // Primeira volta do revisor do fluxo: comentario depois das opcoes nao e destino
+  // (`cd -P # c` vai para o home). O segmento volta intacto, com o incerto da base.
+  if (valorDoParametro === null && resto.startsWith("#")) return { seg, incerto: false };
+  const destino = valorDoParametro !== null ? valorDoParametro : resto;
+  if (destino === "") return { seg, incerto: false };
+  return { seg: m[1] + nome + " " + destino, incerto };
+}
+
 /**
  * Reconhece `cd`, `pushd`, `popd` e `env -C`/`--chdir=` num ÚNICO segmento, e
  * aplica o efeito ao `estado` da travessia (mutado in-place).
@@ -502,11 +934,7 @@ function resolverMovedor(segCru, estado, ehPowerShell = false) {
   // Os regex de movedor e `contemSubshellOuGrupo` veem o comando que o bash roda.
   const exp = expandeChavesDeComandoNoSegmento(segCru, ehPowerShell);
   const seg = exp ? exp.texto : segCru;
-  // Subshell/grupo: o `cd` de dentro dele nao persiste pra fora, mas vale
-  // para os comandos dentro — a unica leitura segura e marcar INCERTO,
-  // sem tentar decidir o resto deste segmento por ele.
-  if (contemSubshellOuGrupo(seg)) estado.incerto = true;
-
+  const MOV = ehPowerShell ? MOVEDORES_POWERSHELL : MOVEDORES_BASH;
   // `command cd X`, `builtin cd X`, `\cd X` (P5): o comando de verdade que
   // MUDA o cwd do shell continua sendo `cd`/`pushd`/`popd` — so casa contra
   // o segmento NORMALIZADO (prefixo sintatico removido, barra do nome
@@ -517,7 +945,52 @@ function resolverMovedor(segCru, estado, ehPowerShell = false) {
   // e depois (`cd X 2>/dev/null`), porque o bash o le fora do comando.
   const normalizado = normalizarComando(semPrefixoSintaticoDeBuiltin(semRedirecionamentos(seg)));
   if (normalizado.estouro) estado.estouro = true;
-  const segMovedor = normalizado.seg;
+  // Terceira volta do revisor do fluxo: no bash, branco que nao e espaco, tab ou quebra
+  // (NBSP, FF, VT, CR, U+2003...) em QUALQUER ponto do segmento cru faz o shell ler outra
+  // coisa, e as regex de movedor (`\s`) o aceitam. Sem tirar as opcoes, o segmento fica
+  // como a base o lia: a entrega nao piora a base por construcao nessa familia.
+  // #746 (D3): o branco dentro do comentário não conta, porque o bash não lê o comentário.
+  const iComentarioCru = inicioDoComentarioCru(segCru, ehPowerShell);
+  const brancoDoBash = !ehPowerShell &&
+    BRANCO_QUE_O_BASH_NAO_CONTA.test(iComentarioCru >= 0 ? segCru.slice(0, iComentarioCru) : segCru);
+  const op = semOpcoesDoMovedor(normalizado.seg, ehPowerShell);
+  const segMovedor = brancoDoBash ? normalizado.seg : op.seg;
+  // #736 (zerar-issues-19, terceira volta do revisor do fluxo): linha so de comentario
+  // nao e codigo. Na leitura nova o segmentador sabe onde o comentario comeca, entao o
+  // segmento que abre com `#` e a linha inteira: `# nota (x)` nao marca subshell. Na
+  // antiga o `;` pode ter cortado ali (`# (a); cd W`), e ela segue como antes.
+  if (!leituraAntiga && /^\s*#/.test(seg)) return { cwd: estado.atual, incerto: estado.incerto, soMovedor: true };
+  // #736 (zerar-issues-19, segunda e terceira voltas do revisor do fluxo): o comentario
+  // que a regex do movedor aceitou nao e codigo. `cd X # (x)` movia e marcava INCERTO
+  // pelo `(` do comentario; o staging usa o cwd do evento no incerto, e o `git add -A`
+  // de baixo era julgado onde o shell nao esta. O comentario sai do segmento NORMALIZADO
+  // (`command cd X # (x)`, `cd X 2>&1 # (x)`) e e cortado do cru pelo texto dele.
+  let segSemComentario = seg;
+  let movedorComComentario = false;
+  for (const re of Object.values(MOV)) {
+    const m = segMovedor.match(re);
+    const coment = m && m[m.length - 1];
+    if (coment) {
+      movedorComComentario = true;
+      // Sem o inicio no cru, o segmento fica inteiro: o incerto de hoje, nunca um corte
+      // que esconda codigo.
+      const i = inicioDoComentarioCru(seg, ehPowerShell);
+      if (i >= 0) segSemComentario = seg.slice(0, i);
+      break;
+    }
+  }
+  // Subshell/grupo: o `cd` de dentro dele nao persiste pra fora, mas vale
+  // para os comandos dentro — a unica leitura segura e marcar INCERTO,
+  // sem tentar decidir o resto deste segmento por ele.
+  if (contemSubshellOuGrupo(segSemComentario)) estado.incerto = true;
+  if (op.incerto) estado.incerto = true;
+  const { CD, PUSHD, POPD, SET_LOCATION, PUSH_LOCATION, POP_LOCATION } = MOV;
+  // #736 (zerar-issues-19, segunda volta do revisor do fluxo): a leitura antiga nao sabe
+  // de comentario e corta no `;` de dentro dele (`pushd b #! ; popd` vira dois movedores,
+  // e o cwd saia certo e errado). Movedor com comentario, nela, e INCERTO.
+  const comentarioNaLeituraAntiga = leituraAntiga && (movedorComComentario ||
+    Object.values(MOV).some((re) => { const m = segMovedor.match(re); return Boolean(m && m[m.length - 1]); }));
+  if (comentarioNaLeituraAntiga) estado.incerto = true;
   // `then cd X`, `else cd X`, `do cd X`: o `cd` esta num ramo/corpo que pode nao
   // rodar (`if false; then cd <wt>; fi; echo x > f` no principal escreve no
   // principal). Movedor sim, mas INCERTO — nunca certeza (security review do #530).
@@ -533,6 +1006,8 @@ function resolverMovedor(segCru, estado, ehPowerShell = false) {
   if (pd) {
     const destino = pd[1] || pd[2] || pd[3];
     estado.pilhaPushd.push(estado.atual);
+    if (estado.diarioPilha) estado.diarioPilha.push(null);
+    if (destinoComBarraNoFim(destino, pd[3], ehPowerShell || estado.daFerramentaPowerShell === true)) estado.incerto = true;
     // S1: qualquer valor capturado que comece com `-` e flag nao reconhecida
     // (ou o proprio regex "escorregando" pra alternativa posicional) — nunca
     // um destino de verdade. Incerto, nao cwd fabricado.
@@ -556,6 +1031,7 @@ function resolverMovedor(segCru, estado, ehPowerShell = false) {
   if (POPD.test(segMovedor) || POP_LOCATION.test(segMovedor)) {
     if (estado.pilhaPushd.length) {
       estado.atual = estado.pilhaPushd.pop();
+      if (estado.diarioPilha) estado.diarioPilha.push(estado.atual);
     } else {
       estado.incerto = true;
     }
@@ -584,11 +1060,24 @@ function resolverMovedor(segCru, estado, ehPowerShell = false) {
       estado.incerto = true;
       return { cwd: estado.atual, incerto: estado.incerto, soMovedor: true };
     }
+    if (destinoComBarraNoFim(destino, cd[3], ehPowerShell || estado.daFerramentaPowerShell === true)) estado.incerto = true;
     const alvo = path.resolve(estado.atual, normalizarMsys(destino));
     estado.atual = alvo;
     // S1: destino resolvido que nao existe em disco nunca sai como certeza.
     if (!fs.existsSync(alvo)) estado.incerto = true;
     return { cwd: estado.atual, incerto: estado.incerto, soMovedor: true };
+  }
+
+  // #736 (zerar-issues-19): sem o dialeto (`ehPowerShell` falso por omissao, como o
+  // `gate-fechar-issue` chama tambem pela ferramenta PowerShell), `X\ #c` move no
+  // PowerShell e nao no bash. So a leitura do PowerShell casar e sinal de que nao da
+  // para saber qual vale: INCERTO, nunca o cwd de antes com certeza.
+  if (!ehPowerShell) {
+    const P = MOVEDORES_POWERSHELL;
+    if ([P.CD, P.PUSHD, P.SET_LOCATION, P.PUSH_LOCATION].some((re) => re.test(segMovedor))) {
+      estado.incerto = true;
+      return { cwd: estado.atual, incerto: true, soMovedor: true };
+    }
   }
 
   // `env -C <dir> <cmd>` / `env --chdir=<dir> <cmd>` (GNU coreutils) — muda
@@ -657,53 +1146,141 @@ function resolverMovedor(segCru, estado, ehPowerShell = false) {
  * @returns {Array<{seg: string, cwd: string, incerto: boolean, estouro: boolean}>} Um item por
  *   segmento, na ordem em que aparecem no comando.
  */
-function cwdPorSegmento(comando, cwdInicial, ehPowerShell = false) {
-  const segmentos = segmentosComAspas(comando, ehPowerShell);
+function cwdPorSegmento(comando, cwdInicial, ehPowerShellDado, opcoes = {}) {
+  // #746 (D1): dialeto dado é booleano. Ausente, a linha pode ter vindo da ferramenta
+  // PowerShell (o `gate-fechar-issue` e o `gate-subagente-sem-gh` chamam assim).
+  const dialetoConhecido = typeof ehPowerShellDado === "boolean";
+  const ehPowerShell = ehPowerShellDado === true;
+  const segmentos = segmentosComAspas(comando, ehPowerShell, { ferramentaPowerShell: opcoes.ferramentaPowerShell === true, noclobber: opcoes.noclobber === true });
   // `estouro` (#530, D5): a linha inteira estourou o teto de expansao de chaves
   // em alguma palavra de comando. Fica verdadeiro a partir do segmento que
   // estourou, e quem chama barra.
-  const estado = { atual: cwdInicial, incerto: false, pilhaPushd: [], estouro: false };
+  // `ferramentaPowerShell` (revisor do fluxo, voltas 1 e 2): quem segmenta como bash na leitura
+  // antiga mas veio da ferramenta PowerShell diz que ali o pipeline move e a barra no fim do
+  // destino não escapa nada.
+  const daFerramentaPowerShell = ehPowerShell || opcoes.ferramentaPowerShell === true;
+  const estado = { atual: cwdInicial, incerto: segmentos.incerto === true, pilhaPushd: [], estouro: false, daFerramentaPowerShell };
   const resultado = [];
+  const iso = isoladorDeTrechos(segmentos, estado, daFerramentaPowerShell, dialetoConhecido);
+  for (let k = 0; k < segmentos.length; k++) {
+    iso.antes(k);
+    resultado.push(cwdDeUmSegmento(segmentos[k], estado, ehPowerShell));
+    iso.depois(k);
+  }
+  return resultado;
+}
 
-  for (const seg of segmentos) {
-    const mov = resolverMovedor(seg, estado, ehPowerShell);
-    if (mov.soMovedor) {
-      resultado.push({ seg, cwd: mov.cwd, incerto: mov.incerto, estouro: estado.estouro });
-      continue;
+/**
+ * #746 (D1): a lista em segundo plano e cada elemento de pipeline rodam num subshell. Quem
+ * percorre os segmentos com `resolverMovedor` chama `antes(k)` e `depois(k)` em volta de cada
+ * um, e o estado (`atual` e `pilhaPushd`) volta ao de antes no fim do trecho isolado.
+ * `incerto` e `estouro` ficam como estão. Sem o dialeto (`dialetoConhecido` falso), o `cd`
+ * de pipeline marca incerto, porque no PowerShell ele move.
+ *
+ * @param {string[] & {fins?: string[]}} segmentos - a saída de `segmentosComAspas`
+ * @param {{atual: string, incerto: boolean, pilhaPushd: string[]}} estado
+ * @param {boolean} ehPowerShell
+ * @param {boolean} [dialetoConhecido]
+ * @returns {{antes: (k: number) => void, depois: (k: number) => void}}
+ */
+function isoladorDeTrechos(segmentos, estado, ehPowerShell, dialetoConhecido = true) {
+  const trechos = trechosIsolados(segmentos.fins || [], segmentos.length, ehPowerShell);
+  // A pilha não se copia a cada trecho (custo quadrático com centenas de `pushd` e pipes,
+  // revisor do fluxo, volta 3): `resolverMovedor` anota cada push (null) e cada pop (o valor
+  // tirado) no diário, e `devolver` desfaz só o que veio depois da marca.
+  if (!estado.diarioPilha) estado.diarioPilha = [];
+  const diario = estado.diarioPilha;
+  const guardar = () => ({ atual: estado.atual, marca: diario.length });
+  const devolver = (g) => {
+    while (diario.length > g.marca) {
+      const tirado = diario.pop();
+      if (tirado === null) estado.pilhaPushd.pop();
+      else estado.pilhaPushd.push(tirado);
     }
-
-    // `git -C <dir>` — o argumento de `-C` vence o cwd do shell (o de `env -C`
-    // incluso, se houver: `mov.cwd` já é o alvo do `env -C` deste segmento).
-    // Usa o ÚLTIMO se houver múltiplos. `comandoEhGit` (K2): só lê o `-C`
-    // quando o COMANDO do segmento é `git` de verdade, nunca por substring.
-    // #530 (D4): `{git,-C,X,commit}` expande para `git -C X commit`; o git e o
-    // -C saem da palavra normalizada. Um git de caminho Windows sem aspas
-    // (`C:\Git\cmd\git.exe -C X status`) e lido cru: a normalizacao apaga as barras,
-    // o git deixa de ser reconhecido e o `-C` se perde (rodada 3, achado 3).
-    const segGit = comandoEhGit(seg) ? seg : normalizarComando(seg).seg;
-    if (comandoEhGit(segGit)) {
-      const p = extrairUltimoDirGit(segGit);
-      if (p) {
-        // `-C` com variável: não dá para resolver — fica INCERTO.
-        if (/[$`]/.test(p)) {
-          estado.incerto = true;
-          resultado.push({ seg, cwd: estado.atual, incerto: estado.incerto, estouro: estado.estouro });
-        } else {
-          // O caminho de `-C` é o cwd efetivo DESTE segmento — NÃO persiste
-          // em `estado.atual` para os segmentos seguintes (K2, item b):
-          // `git -C X status && codex exec` roda o `codex` no cwd do shell,
-          // nunca em X.
-          const cwdSegmento = path.resolve(mov.cwd, p);
-          resultado.push({ seg, cwd: cwdSegmento, incerto: estado.incerto, estouro: estado.estouro });
-        }
-        continue;
+    estado.atual = g.atual;
+  };
+  let lista = null, pipe = null;
+  return {
+    antes(k) {
+      if (trechos[k].abreLista) lista = guardar();
+      pipe = trechos[k].pipe ? guardar() : null;
+    },
+    depois(k) {
+      if (pipe) {
+        // `path.resolve` dos dois lados: o cwd do chamador pode vir com `/` (`cd . | cat`).
+        // O `path.resolve` só quando o texto mudou: com o cwd fundo, ele custa a cada pipe.
+        const moveu = diario.length > pipe.marca ||
+          (estado.atual !== pipe.atual && path.resolve(estado.atual) !== path.resolve(pipe.atual));
+        devolver(pipe);
+        if (moveu && !dialetoConhecido) estado.incerto = true;
+        pipe = null;
       }
-    }
+      if (trechos[k].fechaLista && lista) {
+        devolver(lista);
+        lista = null;
+      }
+    },
+  };
+}
 
-    resultado.push({ seg, cwd: mov.cwd, incerto: mov.incerto, estouro: estado.estouro });
+/**
+ * #746 (D1): para cada segmento, se ele é elemento de pipeline (só no bash: no PowerShell o
+ * pipeline roda no mesmo runspace e move) e se abre ou fecha uma lista em segundo plano (o
+ * `&` pega a lista E/OU inteira, desde a última fronteira `;`, quebra de linha ou `&`).
+ *
+ * @param {string[]} fins - separador que fechou cada segmento (ver `segmentosComAspas`)
+ * @param {number} n - quantidade de segmentos
+ * @param {boolean} ehPowerShell
+ * @returns {{pipe: boolean, abreLista: boolean, fechaLista: boolean}[]}
+ */
+function trechosIsolados(fins, n, ehPowerShell) {
+  const trechos = Array.from({ length: n }, () => ({ pipe: false, abreLista: false, fechaLista: false }));
+  let inicio = 0;
+  for (let k = 0; k < n; k++) {
+    if (!ehPowerShell && (fins[k] === "|" || (k > 0 && fins[k - 1] === "|"))) trechos[k].pipe = true;
+    if (fins[k] === "&") {
+      trechos[inicio].abreLista = true;
+      trechos[k].fechaLista = true;
+    }
+    if (fins[k] !== "e" && fins[k] !== "|") inicio = k + 1;
+  }
+  return trechos;
+}
+
+/** O cwd de um segmento, com o efeito dele no `estado` (o corpo de antes do laço). */
+function cwdDeUmSegmento(seg, estado, ehPowerShell) {
+  const mov = resolverMovedor(seg, estado, ehPowerShell);
+  if (mov.soMovedor) {
+    return { seg, cwd: mov.cwd, incerto: mov.incerto, estouro: estado.estouro };
   }
 
-  return resultado;
+  // `git -C <dir>` — o argumento de `-C` vence o cwd do shell (o de `env -C`
+  // incluso, se houver: `mov.cwd` já é o alvo do `env -C` deste segmento).
+  // Usa o ÚLTIMO se houver múltiplos. `comandoEhGit` (K2): só lê o `-C`
+  // quando o COMANDO do segmento é `git` de verdade, nunca por substring.
+  // #530 (D4): `{git,-C,X,commit}` expande para `git -C X commit`; o git e o
+  // -C saem da palavra normalizada. Um git de caminho Windows sem aspas
+  // (`C:\Git\cmd\git.exe -C X status`) e lido cru: a normalizacao apaga as barras,
+  // o git deixa de ser reconhecido e o `-C` se perde (rodada 3, achado 3).
+  const segGit = comandoEhGit(seg) ? seg : normalizarComando(seg).seg;
+  if (comandoEhGit(segGit)) {
+    const p = extrairUltimoDirGit(segGit);
+    if (p) {
+      // `-C` com variável: não dá para resolver — fica INCERTO.
+      if (/[$`]/.test(p)) {
+        estado.incerto = true;
+        return { seg, cwd: estado.atual, incerto: estado.incerto, estouro: estado.estouro };
+      }
+      // O caminho de `-C` é o cwd efetivo DESTE segmento — NÃO persiste
+      // em `estado.atual` para os segmentos seguintes (K2, item b):
+      // `git -C X status && codex exec` roda o `codex` no cwd do shell,
+      // nunca em X.
+      const cwdSegmento = path.resolve(mov.cwd, p);
+      return { seg, cwd: cwdSegmento, incerto: estado.incerto, estouro: estado.estouro };
+    }
+  }
+
+  return { seg, cwd: mov.cwd, incerto: mov.incerto, estouro: estado.estouro };
 }
 
 /**
@@ -763,10 +1340,16 @@ function toplevelConfinado(dir) {
 module.exports = {
   resolverCwdEfetivo,
   cwdPorSegmento,
+  pipeDeNoclobber,
   resolverMovedor,
+  isoladorDeTrechos,
   toplevelConfinado,
   normalizarMsys,
   segmentosComAspas,
+  definirLeituraAntiga,
+  emLeituraAntiga,
+  comLeituraAntiga,
+  dialetoDoWrapper,
   extrairUltimoDirGit,
   contemSubshellOuGrupo,
   CD,

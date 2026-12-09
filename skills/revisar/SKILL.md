@@ -25,7 +25,7 @@ node scripts/territorio.cjs estagio revisar
 `sem territorio` = só o revisor do rainforest. Com território (formato em
 `docs/rainforest/referencia/contrato-territorio.md`):
 
-- `modo: soma` com `agente: <tipo>`: os revisores declarados vão **em paralelo** ao `rainforest-mind:revisor`, na mesma resposta (várias chamadas de `Agent`), com o mesmo escopo por diff e o mesmo briefing sem relato (D4).
+- `modo: soma` com `agente: <tipo>`: os revisores declarados vão **em paralelo** ao `rainforest-mind:revisor`, na mesma resposta (várias chamadas de `Agent`), com o mesmo escopo por diff e o mesmo briefing sem relato (D4). Área no briefing: procedimento (nosso), domínio (território).
 - O veredito binário considera os achados de **todos** os revisores; achado de revisor declarado pesa como o do rainforest.
 - `aviso: ...`: revisor indisponível, segue só o do rainforest; anuncie em uma linha (regra 14, D5). Exit 2 é item obrigatório ausente: pare.
 
@@ -59,6 +59,8 @@ da base. `git diff base..head` ou `HEAD~1` pegam o commit errado e cortam
 task com vários commits, ou trazem mudança alheia que chegou em paralelo
 na base. Sem diff (branch igual à base, ou `head` inexistente), **não há
 revisão**: pare e reporte em vez de revisar de memória da conversa.
+
+Funções que o diff cria são comparadas com o catálogo do repo; duplicata HIGH reprova: `references/duplicata-das-novas.md`.
 
 ## Achado exige cenário
 
@@ -98,6 +100,10 @@ que o hook `SubagentStop` (`hooks/veredito-revisor.cjs`) lê o slug para
 gravar o veredito (D5); revisão avulsa, sem `Slug:`, não grava nada nem
 trava — continua funcionando como hoje.
 
+Fluxo em outro repositório que o da sessão leva também a linha `Repo: <caminho absoluto>`, logo abaixo de `Slug:` (o hook procura o estado primeiro ali; #641). Sem ela, o veredito não grava e o `marcar` recusa.
+
+Revisor que roda código do projeto fora da bateria recebe no briefing: `HOME`, `USERPROFILE`, `APPDATA` e `LOCALAPPDATA` num `mktemp -d`, no mesmo comando. Fora do repo não isola (#697).
+
 Briefing que pede mutação de fonte é recusado na PRIMEIRA linha do relato,
 antes de qualquer leitura. Quando o achado só fecha com mutação — reverter
 o código e ver o teste falhar — descreva-a sem mutar:
@@ -121,7 +127,7 @@ Isto é **distinto** de "eu faria diferente":
 
 - **Estilo** ("não é assim que eu escreveria", "deixaria mais limpo"): só entra se violar padrão documentado do repo. Senão, é gosto, não achado.
 - **Creep** ("esse arquivo não era pra ser tocado", "essa mudança não estava no plano"): arquivo no diff que não casa com nenhum `arquivos:` da tarefa. Sempre reprova.
-- **Preexistente** (defeito que já estava na base do diff; a entrega não o criou): leva a marca `[preexistente]` depois da severidade, como `**[alta]** [preexistente] arquivo:linha — ...`. Antes de marcar, confira com `git show <base>:<arquivo>` que o trecho já estava lá, com `<base>` = `git merge-base HEAD origin/main`, e cite a linha pela numeração do HEAD. Sem `arquivo:linha`, a marca é recusada. A marca não reprova a entrega sozinha: o hook e a crítica conferem por máquina se a linha citada cai num trecho que o diff adicionou ou alterou. Se cai, a marca é recusada e o achado bloqueia como qualquer outro. Preexistente aceito vai à seção `## Preexistentes` da crítica, para virar Issue (regra 6), não correção do executor.
+- **Preexistente** (defeito que já estava na base do diff; a entrega não o criou): leva a marca `[preexistente]` depois da severidade, com `arquivo:linha` conferido por `git show <base>:<arquivo>` (`<base>` = `git merge-base HEAD origin/main`) e citado pela numeração do HEAD. A marca não reprova sozinha; se a linha cai num trecho que o diff alterou, ela é recusada e o achado bloqueia. Preexistente aceito em arquivo que o diff toca sai em `## Preexistentes no arquivo da entrega`: a janela principal corrige na branch ou registra no design como resíduo aceito, nunca Issue. Só o de arquivo fora do diff vira Issue (regra 6).
 
 ### Saída única: emendar o plano
 

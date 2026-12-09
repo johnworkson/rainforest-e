@@ -6,10 +6,15 @@
  * Uso:
  *   node scripts/conferir-busca.cjs plano --slug <s> [--plano <arquivo>]
  *
- * Regra: tarefa `implementar` (ou sem tipo) cujo `arquivos:` declara caminho
- * concreto de código que não existe no commit HEAD precisa do bloco `busca:`
- * (uma linha por canal, e o canal `repo`) e de `desfecho:`. Teste e `.md` não
- * contam; glob é ignorado.
+ * Regra (revisada em 2026-11-13, design reuso-antes-de-criar): tarefa `implementar`
+ * (ou sem tipo) cujo `arquivos:` declara caminho concreto de código, novo ou já
+ * existente no HEAD, precisa do bloco `busca:` com o canal `catalogo` (resultado
+ * ou `pulado: <motivo>`) e de `desfecho:`. Quem cria arquivo novo também leva o
+ * canal `repo`. No resultado da linha `catalogo`, cada `arquivo:linha` é
+ * conferido contra o catálogo de funções. Teste e `.md` não
+ * contam; glob é ignorado. A linha de canal `doc` é conferida em toda tarefa
+ * que a declara, de qualquer tipo, sem exigir git: a consulta tem de ser a URL
+ * http(s) da página oficial (design 2026-11-08-busca-doc, D1 e D2).
  *
  * Exit: 0 ok, 2 recusa, 1 erro de uso, 69 nao-verificavel (sem git)
  */
@@ -26,10 +31,13 @@ const RAIZ = process.env.RFM_ESTADO_ROOT
 
 const SCRIPT_DIR = path.dirname(__filename);
 const { extrairTarefas, lerMarkdown } = require(path.join(SCRIPT_DIR, 'conferir-fluxo.cjs'));
+const { definicoesDoArquivo, EXTENSOES } = require(path.join(SCRIPT_DIR, 'catalogo-funcoes.cjs'));
 
 const TIPOS_NAO_COBRADOS = ['docs', 'pesquisar', 'pesquisa', 'configurar', 'teste'];
 const DESFECHOS = ['adotar', 'estender', 'compor', 'enxertar', 'construir'];
 const FORMATO_LINHA = '- <canal> | <consulta> | <resultado>  ou  - <canal> | pulado: <motivo>';
+const URL_DOC = /^https?:\/\/\S+$/i;
+const FORMATO_DOC = '- doc | <URL http(s) da página oficial> | <o que a página diz>';
 
 // ================================================================ Utilitários
 
@@ -99,6 +107,59 @@ function existeNoHead(repo, caminho) {
   return r.status === 0;
 }
 
+/** Referência `arquivo:linha` sem crase: lê no caminho só letras, números, `_`, `.`, `/` e `-`. */
+const REFERENCIA = /([\p{L}\p{N}_.\/-]+\.[A-Za-z][A-Za-z0-9]*):L?(\d+)/gu;
+
+/** Referência inteira entre crases: caminho com espaço e acento (`Ponto de Entrada/...`). */
+const CRASE = /`([^`]+?\.[A-Za-z][A-Za-z0-9]*):L?(\d+)`/g;
+
+/**
+ * Problemas das referências `arquivo:linha` do resultado de `catalogo` (D7). Ordem: fora do
+ * repositório, extensão que o catálogo não lê, arquivo que não existe, linha que não começa
+ * definição. Toda recusa cita `arquivo:linha`.
+ */
+function problemasDeReferencia(repo, resultado) {
+  const texto = resultado.replace(/https?:\/\/\S+/g, ' ').replace(/\\/g, '/');
+  const refs = [];
+  const resto = texto.replace(CRASE, (_, arq, lin) => { refs.push([arq, lin]); return ' '; });
+  const problemas = [];
+  const soltas = [];
+  let fim = 0;
+  for (const m of resto.matchAll(REFERENCIA)) {
+    const antes = resto.slice(fim, m.index);
+    const prefixo = antes.slice(antes.search(/\S*$/));
+    fim = m.index + m[0].length;
+    if (/^[A-Za-z]:$/.test(prefixo)) { refs.push([prefixo + m[1], m[2]]); continue; }
+    if (/^[(\["',;]*$/.test(prefixo)) refs.push([m[1], m[2]]);
+    else soltas.push(prefixo + m[0]);
+  }
+  for (const m of resto.replace(REFERENCIA, ' ').matchAll(SOLTA)) soltas.push(m[0]);
+  for (const t of soltas) problemas.push(`referência sem crase que o checador não lê por inteiro: ${t}; caminho com espaço, \`[\`, \`]\` ou \`$\` vai entre crases`);
+  for (const [arquivo, lin] of refs) {
+    const linha = Number(lin);
+    const ref = `${arquivo}:${linha}`;
+    if (/^(\/|[A-Za-z]:\/)/.test(arquivo) || /(^|\/)\.\.(\/|$)/.test(arquivo)) {
+      problemas.push(`referência fora do repositório: ${ref}`);
+      continue;
+    }
+    if (!EXTENSOES[path.extname(arquivo).toLowerCase()]) {
+      problemas.push(`extensão que o catálogo não lê: ${ref}`);
+      continue;
+    }
+    if (!fs.existsSync(path.join(repo, arquivo))) {
+      problemas.push(`arquivo não existe: ${ref}`);
+      continue;
+    }
+    if (!definicoesDoArquivo(repo, arquivo, 0).some((d) => d.linha === linha)) {
+      problemas.push(`não começa definição em ${ref}`);
+    }
+  }
+  return problemas;
+}
+
+/** Ocorrência `arquivo:linha` sem crase, com o que vier colado antes dela. */
+const SOLTA = /\S*\.[A-Za-z][A-Za-z0-9]*:L?\d+/gu;
+
 // ================================================================ Linhas do bloco
 
 /**
@@ -154,10 +215,19 @@ function lerLinhaBusca(linha) {
   const consulta = campos.slice(1, -1).join(' | ');
   if (!consulta) return { canal, pulado: false, problema: `linha sem consulta: "${linha}"` };
   if (!campos[campos.length - 1]) return { canal, pulado: false, problema: `linha sem resultado: "${linha}"` };
+  if (canal === 'doc' && !URL_DOC.test(consulta)) return { canal, pulado: false, problema: `a consulta da linha \`doc\` tem de ser a URL http(s) da página oficial: "${linha}"` };
   return { canal, pulado: false, problema: null };
 }
 
 // ================================================================ Comando plano
+
+function recusar(recusas) {
+  console.error('RECUSADO:');
+  for (const recusa of recusas) {
+    console.error(`  ${recusa}`);
+  }
+  process.exit(2);
+}
 
 function cmdPlano() {
   const slug = arg('slug');
@@ -170,20 +240,36 @@ function cmdPlano() {
     process.exit(2);
   }
 
-  // Git só é exigido quando alguma tarefa cobrada tem candidato a caminho novo.
-  const cobradas = extrairTarefas(conteudo).filter(tarefaCobrada);
+  const recusas = [];
+  const tarefas = extrairTarefas(conteudo);
+
+  // Linha `doc` (D2): conferida em toda tarefa que a declara, sem git.
+  for (const { numero, nome, busca } of tarefas) {
+    if (!busca.presente) continue;
+    for (const linha of busca.linhas) {
+      const { canal, problema } = lerLinhaBusca(linha);
+      if (canal === 'doc' && problema) {
+        recusas.push(`tarefa ${numero}. ${nome}; linha \`doc\` inválida: ${problema}. Formato: ${FORMATO_DOC}.`);
+      }
+    }
+  }
+
+  // Git só é exigido quando alguma tarefa cobrada declara caminho de código (novo ou existente).
+  const cobradas = tarefas.filter(tarefaCobrada);
   if (!cobradas.some((t) => candidatosDe(t).length > 0)) {
-    console.log('ok: nenhuma tarefa cria caminho novo de código sem busca:');
+    if (recusas.length > 0) recusar(recusas);
+    console.log('ok: nenhuma tarefa de código sem busca:');
     return;
   }
 
   const repo = raizDoRepo(path.dirname(path.resolve(arquivo)));
   if (!repo) {
+    // D2: a recusa da linha `doc` não depende de git; sai junto do 69.
+    for (const recusa of recusas) console.error(`RECUSADO: ${recusa}`);
     console.error('nao-verificavel: o plano não está num repositório git');
     process.exit(69);
   }
 
-  const recusas = [];
   let exigidas = 0;
 
   for (const tarefa of cobradas) {
@@ -191,23 +277,42 @@ function cmdPlano() {
     const candidatos = candidatosDe(tarefa);
     const caminhosNovos = candidatos.filter((c) => !existeNoHead(repo, c));
 
-    // Gatilho D7: caminho novo de código na tarefa. Não basta tocar arquivo existente.
-    const exige = caminhosNovos.length > 0;
+    // Gatilho D7 (revisado em 2026-11-13): toda tarefa cobrada que toca caminho de código, novo
+    // ou já existente. Quem cria arquivo novo leva também o canal `repo`.
+    const exige = candidatos.length > 0;
     if (!exige) continue;
     exigidas++;
 
-    const quem = `tarefa ${numero}. ${nome} cria \`${caminhosNovos[0]}\``
-      + (caminhosNovos.length > 1 ? ` (e mais ${caminhosNovos.length - 1})` : '');
+    const criaArquivo = caminhosNovos.length > 0;
+    const verbo = caminhosNovos.includes(candidatos[0]) ? 'cria' : 'edita';
+    const quem = `tarefa ${numero}. ${nome} ${verbo} \`${candidatos[0]}\``
+      + (candidatos.length > 1 ? ` (e mais ${candidatos.length - 1})` : '');
 
     if (!busca.presente) {
-      recusas.push(`${quem} sem bloco \`busca:\`. Falta: \`busca:\` seguido de ${FORMATO_LINHA}, com canal \`repo\`, e \`desfecho: ${DESFECHOS.join('|')}\`.`);
+      recusas.push(`${quem} sem bloco \`busca:\`. Falta: \`busca:\` seguido de ${FORMATO_LINHA}, com canal \`catalogo\`${criaArquivo ? ' e canal `repo`' : ''}, e \`desfecho: ${DESFECHOS.join('|')}\`.`);
       continue;
     }
 
+    // #709: linha de continuação (indentada, sem hífen) não é item; recusa em vez de descartar.
+    for (const continuacao of busca.continuacoes) {
+      recusas.push(`${quem}; bloco \`busca:\` com linha de continuação: "${continuacao}". Cada item cabe numa linha só. Formato: ${FORMATO_LINHA}.`);
+    }
+
+    let temCatalogo = false;
     let temRepo = false;
     let repoPulado = false;
     for (const linha of busca.linhas) {
+      if (lerLinhaBusca(linha).canal === 'doc') continue;
       const { canal, pulado, problema } = lerLinhaBusca(linha);
+      if (canal === 'catalogo') {
+        temCatalogo = true;
+        if (!pulado && !problema) {
+          const campos = dividirCampos(linha);
+          for (const p of problemasDeReferencia(repo, campos.slice(1).join(' | '))) {
+            recusas.push(`${quem}; canal \`catalogo\`: ${p}.`);
+          }
+        }
+      }
       if (problema) {
         recusas.push(`${quem}; bloco \`busca:\` com linha inválida: ${problema}. Formato: ${FORMATO_LINHA}.`);
       } else if (canal === 'repo' && pulado) {
@@ -219,8 +324,13 @@ function cmdPlano() {
     }
     if (busca.linhas.length === 0) {
       recusas.push(`${quem}; \`busca:\` sem nenhuma linha. Falta: ${FORMATO_LINHA}.`);
-    } else if (!temRepo && !repoPulado) {
-      recusas.push(`${quem}; \`busca:\` sem o canal \`repo\`. Falta uma linha \`- repo | <consulta> | <resultado>\`.`);
+    } else {
+      if (!temCatalogo) {
+        recusas.push(`${quem}; \`busca:\` sem o canal \`catalogo\`. Falta uma linha \`- catalogo | listar --raiz <pasta> | <reaproveito X de arquivo:linha | nada equivalente>\` ou \`- catalogo | pulado: <motivo>\`.`);
+      }
+      if (criaArquivo && !temRepo && !repoPulado) {
+        recusas.push(`${quem}; \`busca:\` sem o canal \`repo\`. Falta uma linha \`- repo | <consulta> | <resultado>\`.`);
+      }
     }
 
     if (busca.desfecho === null || busca.desfecho === '') {
@@ -230,18 +340,12 @@ function cmdPlano() {
     }
   }
 
-  if (recusas.length > 0) {
-    console.error('RECUSADO:');
-    for (const recusa of recusas) {
-      console.error(`  ${recusa}`);
-    }
-    process.exit(2);
-  }
+  if (recusas.length > 0) recusar(recusas);
 
   if (exigidas > 0) {
-    console.log(`ok: ${exigidas} tarefa(s) com caminho novo de código, todas com busca: e desfecho:`);
+    console.log(`ok: ${exigidas} tarefa(s) com caminho de código, todas com busca: e desfecho:`);
   } else {
-    console.log('ok: nenhuma tarefa cria caminho novo de código sem busca:');
+    console.log('ok: nenhuma tarefa de código sem busca:');
   }
 }
 

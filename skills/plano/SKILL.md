@@ -75,7 +75,7 @@ Cada tarefa leva: **tipo**, `atende:` (lista de `D<n>` do design que esta tarefa
 
 ### Campo `busca:` — procurar antes de construir
 
-Tarefa `implementar` (ou sem tipo) que cria caminho novo de código declara a busca antes de escrever: bloco `busca:` com canal `repo` (linha `- repo | <consulta> | <resultado>`; `pulado:` só para outro canal) e `desfecho:` (`adotar`, `estender`, `compor`, `enxertar` ou `construir`). Teste, `.md` e glob não contam. Quem confere é `node scripts/conferir-busca.cjs plano --slug <slug>`, rodado pelo `estado.cjs marcar --estagio plano`. Formato, exemplo e regras (aspas na consulta com `|`, `pulado:` no `repo`, caixa do caminho): `skills/plano/references/campo-busca.md`.
+Tarefa `implementar` (ou sem tipo) que toca caminho de código, novo ou existente, declara a busca antes de escrever: bloco `busca:` com canal `catalogo` (`- catalogo | listar --raiz <pasta> | <resultado>`, ou `pulado:` com motivo) e `desfecho:` (`adotar`, `estender`, `compor`, `enxertar` ou `construir`). Tarefa que cria arquivo novo também leva o canal `repo`. Teste, `.md` e glob não contam. Tarefa que decide API de framework ou biblioteca cita a doc oficial no canal `doc` (URL). Quem confere é `node scripts/conferir-busca.cjs plano --slug <slug>`, rodado pelo `estado.cjs marcar --estagio plano`. Formato, exemplo e regras (aspas na consulta com `|`, `pulado:` no `repo`, `arquivo:linha` do `catalogo`, caixa do caminho): `skills/plano/references/campo-busca.md`.
 
 ### Campo obrigatório: `mutacao:` — o alvo é declarado, nunca inferido
 
@@ -137,6 +137,8 @@ comportamento a inverter; a falsificação dela é outra (casar com a interface
 real, por exemplo). Exigir o impossível cria o hábito do `--forcar`, e trava que
 se contorna por hábito não trava mais nada. O que **não** vale é `n/a` sem
 motivo: o preço do escape é escrever por que ele cabe.
+
+Tarefa que apaga ou pula teste de propósito declara `afrouxa: <por que>`, senão o `verificar` recusa.
 
 > 2026-08-21: um agente cumpriu todos os critérios falsificáveis do briefing,
 > colou saída de validação por mutação e entregou 49/49 verde — com a trava que
@@ -226,6 +228,13 @@ node scripts/conferir-fluxo.cjs cobertura --slug <slug>
 ```
 
 ## Fechar
+
+**Antes do `ok`, leitor cego** se o plano tem tarefa `implementar`, `configurar`,
+`teste` ou sem tipo: um `general-purpose` sonnet, sem a conversa, lê design e plano
+como o executor haiku leria. Briefing em `references/leitor-cego.md`. Achado
+bloqueante ou maior se corrige no plano antes do `ok` (ou ganha uma linha no plano
+dizendo por que fica); achado que muda uma `D<n>` é `[design]`: o fluxo para e a
+decisão sobe ao usuário (regra 16).
 
 ```
 node scripts/estado.cjs marcar --slug <slug> --estagio plano --status ok --json '{"arquivo":"<caminho do plano>","tarefas":N,"paralelas":[1,3]}'

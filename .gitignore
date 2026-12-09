@@ -29,6 +29,13 @@ vigia.config.json
 FOCO.md
 ideias.jsonl
 
+# Livro de repos (scripts/livro.cjs): dado do usuario, mora na raiz de dados.
+# Sem estas linhas, um `git add -A` num clone levaria o historico ao repo publico.
+livro-de-repos.jsonl
+.livro-backups/
+.livro.lock
+relatorios-repos/
+
 # Cache da extensao do TDS/AdvPL — fontes gerados, nao sao deste projeto.
 .vscode/
 
@@ -119,3 +126,5 @@ docs/rainforest/estado/*.tmp
 # apagar; as observacoes que tocam o plugin viram ideia pelo ideias.cjs.
 skill-observations/
 .claude/tmp-portoes-codex-*/
+# Fixture do sandbox do Codex, de outro dono: nem versionar nem apagar.
+.claude/fixtures/

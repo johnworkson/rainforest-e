@@ -92,6 +92,23 @@ o que ele disse que teria, alargue para a convenção documentada no
 repositório e reporte a divergência, em vez de concluir que o dado não
 existe.
 
+**Código do projeto fora da bateria roda com a pasta pessoal desviada**:
+`HOME`, `USERPROFILE`, `APPDATA` e `LOCALAPPDATA` apontados para um
+`mktemp -d` no mesmo comando. Experimento fica de preferência como teste
+temporário dentro da bateria, rodado por ela. Script fora do repositório não é
+isolamento: o código grava onde o ambiente aponta (#697).
+
+**Nenhuma janela na tela do usuário, uma carga por vez**: em harness próprio,
+toda chamada que dispara processo (`spawnSync`, `execFileSync`, `spawn`,
+`exec`) passa `windowsHide: true`. Sem isso, no Windows, cada processo de
+console abre uma janela do terminal padrão. Bateria longa ou lote de casos roda
+um de cada vez, nunca em paralelo nem em várias cópias. Em 2026-12-01 isso
+abriu 72 janelas que o usuário não conseguia fechar.
+
+## Navegador: o alvo antes da árvore
+
+No Playwright a árvore da página vai para um arquivo `.yml`. Antes de ler a árvore inteira, confira o alvo: `grep` no `.yml` gravado, ou `browser_evaluate` devolvendo a contagem ou o texto do seletor. Print só como evidência do passo, nunca para achar o elemento.
+
 <!-- perfil-de-trabalho:inicio -->
 ## O padrão de evidência de quem recebe este trabalho
 

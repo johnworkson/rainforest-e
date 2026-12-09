@@ -75,7 +75,13 @@ function payload(o, extraEntrada) {
   }, o));
 }
 function saidaJson(saida) { return JSON.parse(saida).hookSpecificOutput; }
-function blocoDe(prompt) { return prompt.slice(prompt.indexOf('\n\n## Memória do assunto') + 2); }
+// Corta antes da linha D3 (busca ativa, design 2026-12-04-memoria-assunto-acerto): ela nao e memoria, e a
+// contagem de memorias do bloco nao pode inclui-la.
+function blocoDe(prompt) {
+  const b = prompt.slice(prompt.indexOf('\n\n## Memória do assunto') + 2);
+  const fim = b.indexOf('\n\nMemória de outro assunto:');
+  return fim < 0 ? b : b.slice(0, fim);
+}
 
 let ok = 0, falha = 0;
 function caso(nome, fn) {
@@ -98,27 +104,49 @@ caso('updatedInput preserva description, subagent_type, model e qualquer campo e
     JSON.stringify(u.campo_futuro) === JSON.stringify(extra.campo_futuro) &&
     Object.keys(u).sort().join() === Object.keys(o).sort().join();
 });
-caso('prompt = original + \\n\\n + bloco "## Memória do assunto" (ate 3 linhas)', () => {
+caso('prompt = original + \\n\\n + bloco "## Memória do assunto" (ate 2 linhas)', () => {
   const r = rodar(payload({ session_id: 'sessao-b' }));
   const p = saidaJson(r.saida).updatedInput.prompt;
   const i = p.indexOf('\n\n## Memória do assunto');
-  const linhas = p.slice(i + 2).split('\n').slice(1);
+  const linhas = blocoDe(p).split('\n').slice(1);
   return i === PEDIDO.length && p.startsWith(PEDIDO + '\n\n## Memória do assunto') &&
-    linhas.length >= 1 && linhas.length <= 3 && linhas.every((l) => l.startsWith('['));
+    linhas.length >= 1 && linhas.length <= 2 && linhas.every((l) => l.startsWith('['));
+});
+// D11 do design 2026-11-07-leitores-cegos: briefing cego (leitor do plano, diagnostico do depurar)
+// nao pode receber resumo de outra sessao, que carrega a hipotese que o passo quer esconder.
+caso('linha "Contexto: cego" no briefing: nao injeta a memoria (o glossario fica em testa-glossario-agente)', () =>
+  vazioSaiu0(rodar(payload({ session_id: 'sessao-m' }, { prompt: 'Contexto: cego\n' + PEDIDO }))));
+caso('"Contexto: cego" no meio do briefing e com CRLF tambem cala', () =>
+  vazioSaiu0(rodar(payload({ session_id: 'sessao-o' }, { prompt: PEDIDO.replace('\n', '\r\nContexto: cego\r\n') }))));
+caso('caixa diferente ou recuo nao e a linha: injeta como sempre', () => [
+  'contexto: cego\n' + PEDIDO, '  Contexto: cego\n' + PEDIDO,
+].every((prompt, k) => {
+  const r = rodar(payload({ session_id: 'sessao-p' + k }, { prompt }));
+  return r.codigo === 0 && saidaJson(r.saida).updatedInput.prompt.includes('\n\n## Memória do assunto');
+}));
+caso('"Contexto: cego" no meio de uma frase nao e a linha: injeta como sempre', () => {
+  const r = rodar(payload({ session_id: 'sessao-n' }, { prompt: 'Nota (Contexto: cego) solta.\n' + PEDIDO }));
+  return r.codigo === 0 && saidaJson(r.saida).updatedInput.prompt.includes('\n\n## Memória do assunto');
 });
 caso('nao emite permissionDecision', () => {
   const r = rodar(payload({ session_id: 'sessao-c' }));
   const h = saidaJson(r.saida);
   return !('permissionDecision' in h) && !/permissionDecision/.test(r.saida) && Object.keys(h).sort().join() === 'hookEventName,updatedInput';
 });
-caso('sem candidata nao emite nada', () =>
-  vazioSaiu0(rodar(payload({ session_id: 'sessao-d' }, { prompt: 'qual a previsao do tempo amanha cedo' }))));
+// D3: sem candidata o bloco de memoria nao sai, mas a linha de busca ativa sai sempre (fora do modo cego).
+caso('sem candidata: nenhum bloco de memoria, so a linha de busca ativa (D3)', () => {
+  const r = rodar(payload({ session_id: 'sessao-d' }, { prompt: 'qual a previsao do tempo amanha cedo' }));
+  const p = saidaJson(r.saida).updatedInput.prompt;
+  return r.codigo === 0 && !p.includes('## Memória do assunto') &&
+    p.split('\n').some((l) => l.startsWith('Memória de outro assunto: node "'));
+});
 caso('segunda chamada na sessao recebe as mesmas memorias (subagente nao deduplica)', () => {
   const r1 = rodar(payload({ session_id: 'sessao-e' }));
   const r2 = rodar(payload({ session_id: 'sessao-e' }));
   const l1 = blocoDe(saidaJson(r1.saida).updatedInput.prompt).split('\n').slice(1);
   const l2 = blocoDe(saidaJson(r2.saida).updatedInput.prompt).split('\n').slice(1);
-  return l1.length >= 1 && l1.join('\n') === l2.join('\n');
+  // So o projeto da sessao (#11, P2): no corpus, o projeto atual tem uma memoria do assunto.
+  return l1.length === 1 && l1.join('\n') === l2.join('\n');
 });
 caso('pedido e depois Agent do mesmo assunto: o subagente recebe as memorias do pedido e o arquivo da sessao nao muda', () => {
   const PROMPT_HOOK = path.join(__dirname, 'memoria-assunto-prompt.cjs');
@@ -132,9 +160,10 @@ caso('pedido e depois Agent do mesmo assunto: o subagente recebe as memorias do 
   const ra = rodar(payload({ session_id: 'sessao-k' }));
   const la = blocoDe(saidaJson(ra.saida).updatedInput.prompt).split('\n').slice(1);
   const depois = fs.readFileSync(arq, 'utf8');
-  // O pedido mostra outros projetos de proposito; o subagente recebe so as do projeto da sessao (#11, P2).
+  // O pedido mostra outros projetos de proposito, ate o teto de 2 (2.24.0); o subagente recebe so
+  // as do projeto da sessao (#11, P2).
   const doAtual = lp.filter((l) => l.includes('(' + PROJ_ATUAL + ')'));
-  return lp.length === 3 && doAtual.length >= 1 && la.join('\n') === doAtual.join('\n') && antes === depois;
+  return lp.length === 2 && doAtual.length >= 1 && la.join('\n') === doAtual.join('\n') && antes === depois;
 });
 caso('subagente nao cria o arquivo da sessao', () => {
   rodar(payload({ session_id: 'sessao-l' }));
@@ -149,7 +178,8 @@ caso('tool_name Task (nome antigo do Agent) tambem injeta', () => {
   const r = rodar(payload({ session_id: 'sessao-h', tool_name: 'Task' }));
   return r.codigo === 0 && saidaJson(r.saida).updatedInput.prompt.includes('## Memória do assunto');
 });
-caso('falha sai 0 e calada (banco ausente)', () => {
+// D3: sem banco a linha de busca ativa nao sai (o comando dela falharia): falha calada, exit 0 e nada.
+caso('banco ausente: exit 0, sem bloco e sem a linha de busca ativa (D3)', () => {
   const vazia = path.join(tmp, 'raiz-sem-banco');
   fs.mkdirSync(vazia);
   return vazioSaiu0(rodar(payload({ session_id: 'sessao-i' }), vazia));
@@ -198,10 +228,14 @@ caso('sessao do projeto A recebe so memoria de A (nada do projeto B)', () => {
   const l = linhasServidas(rodar(payload({ session_id: 'sessao-p2a' })));
   return l.length >= 1 && l.every((x) => x.includes('(' + PROJ_ATUAL + ')')) && !l.some((x) => x.includes(PROJ_OUTRO));
 });
-caso('sessao do projeto B recebe so memoria de B (nada do projeto A)', () => {
+// P2 + teto 2 (2.24.0) juntos: o projeto B tem 3 memorias do assunto; entram 2, todas de B.
+caso('sessao do projeto B recebe so memoria de B, no maximo 2 das 3 (P2 + teto 2)', () => {
   const l = linhasServidas(rodar(payload({ session_id: 'sessao-p2b', cwd: cwdOutro })));
-  return l.length === 3 && l.every((x) => x.includes('(' + PROJ_OUTRO + ')'));
+  return l.length === 2 && l.every((x) => x.includes('(' + PROJ_OUTRO + ')'));
 });
+// P1 + P2 + teto: com 3 candidatas de B, auto mode continua sem emitir nada.
+caso('auto mode no projeto B (3 candidatas) segue sem emitir nada (P1 + P2 + teto)', () =>
+  vazioSaiu0(rodar(payload({ session_id: 'sessao-p2b-auto', cwd: cwdOutro, permission_mode: 'auto' }))));
 caso('briefing que cita o outro projeto pelo nome traz memoria dele', () => {
   const p = PEDIDO + '\nCompare com o que foi feito em outro-projeto.';
   const l = linhasServidas(rodar(payload({ session_id: 'sessao-p2c' }, { prompt: p })));
@@ -217,10 +251,14 @@ caso('palavra solta que so casa o fim do nome ("projeto") nao destrava outro pro
   const l = linhasServidas(rodar(payload({ session_id: 'sessao-p2e' }, { prompt: p })));
   return l.length >= 1 && !l.some((x) => x.includes(PROJ_OUTRO));
 });
-caso('projeto da sessao sem memoria do assunto: nada entra, mesmo havendo de outro projeto', () => {
+// Com banco, a linha de busca ativa (D3, 2.24.0) sai mesmo sem memoria; o bloco de memoria nao.
+caso('projeto da sessao sem memoria do assunto: nenhum bloco de memoria, mesmo havendo de outro projeto', () => {
   const cwdVazio = path.join(tmp, 'projeto-sem-memoria');
   fs.mkdirSync(cwdVazio);
-  return vazioSaiu0(rodar(payload({ session_id: 'sessao-p2f', cwd: cwdVazio })));
+  const r = rodar(payload({ session_id: 'sessao-p2f', cwd: cwdVazio }));
+  const p = saidaJson(r.saida).updatedInput.prompt;
+  return r.codigo === 0 && !p.includes('## Memória do assunto') && !p.includes(PROJ_OUTRO) &&
+    p.split('\n').some((l) => l.startsWith('Memória de outro assunto: node "'));
 });
 
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* melhor esforco */ }
