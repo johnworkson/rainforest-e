@@ -240,7 +240,7 @@ ARV_ANTES="$(hash_de "$AP3")"
 ap "$AP3" "$NODE_BIN" "$SETUP_JS" --aplicar "$ENS" --ensaio > "$CAIXA/ens.out" 2> "$CAIXA/ens.err"; got=$?
 [ "$got" = 0 ]; resultado "--aplicar --ensaio sai 0" $?
 grep -q "^ponte-codex: false -> true$" "$CAIXA/ens.out"; resultado "ensaio mostra 'ponte-codex: false -> true'" $?
-grep -q "^idioma: null -> " "$CAIXA/ens.out"; resultado "ensaio mostra antes e depois de idioma" $?
+grep -q "^idioma: .*português do Brasil.* -> " "$CAIXA/ens.out"; resultado "ensaio mostra antes (padrão D8) e depois de idioma" $?
 grep -q "^projeto meu-repo: .* (novo)$" "$CAIXA/ens.out"; resultado "ensaio diz que o projeto e novo" $?
 grep -q "^ESTRATEGIA.md: cria$" "$CAIXA/ens.out"; resultado "ensaio diz que ESTRATEGIA.md seria criada" $?
 grep -q "^escopo: usuario " "$CAIXA/ens.out"; resultado "ensaio traz o escopo em que gravaria" $?
@@ -305,6 +305,7 @@ echo "== 18. ensaio com raiz do plugin mostra o destino real =="
 # e com o home vazio, o resolverRaiz cai no nivel plugin. O ensaio tem de mostrar onde o
 # --aplicar VAI gravar (o home), nao a pasta do plugin.
 PLG="$CAIXA/plugin-cx"; mkdir -p "$PLG/scripts" "$PLG/hooks"
+# caixa-sem: scripts/lib/projeto-canonico.cjs — a caixa copia hooks/lib inteira, mas esta bateria nunca carrega memoria-assunto.cjs (unico que exige projeto-canonico, P2 do fork)
 cp "$SETUP_JS" "$PLG/scripts/setup.cjs"; cp -r "$SRC/hooks/lib" "$PLG/hooks/lib"
 printf '# Foco\n' > "$PLG/FOCO.md"; printf '# Estrategia do plugin\n' > "$PLG/ESTRATEGIA.md"
 # O plugin ja tem o slug que o payload registra: se o ensaio lesse o vocabulario do plugin, diria "ja registrado".

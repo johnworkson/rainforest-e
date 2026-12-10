@@ -1,0 +1,9 @@
+{
+  "slug": "2026-12-10-corte-shell-placar-pytest",
+  "titulo": "fix/corte-shell-placar-pytest",
+  "criado_em": "2026-12-10",
+  "leve": {
+    "motivo": "Q73: merge da main no PR #15 (versao 2.27.2-e2) e conferir-versao passa a comparar o sufixo -eN, sem o qual a CI recusa o bump",
+    "data": "2026-12-10"
+  }
+}

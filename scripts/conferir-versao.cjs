@@ -34,7 +34,8 @@
  * para tras), recusa citando os dois numeros — reverter a versao a mao para
  * uma ja publicada, ou esquecer de subi-la, tambem e' "nao ha versao nova
  * para o `claude plugin update` buscar", so que sem nenhum commit acumulado.
- * Comparacao e' semver por componente numerico (major.minor.patch), nunca
+ * Comparacao e' semver por componente numerico (major.minor.patch, mais o
+ * sufixo `-eN` do fork), nunca
  * comparacao de string. Sem `origin/main` resolvivel — clone sem remoto,
  * tarball, fixture de bateria — a comparacao e' pulada e a saida diz isso;
  * nunca vira recusa nem exit `4`.
@@ -168,16 +169,22 @@ function versaoDeOrigemMain() {
   }
 }
 
-/** "1.2.3" -> [1,2,3], ou null se nao parseavel como semver. */
+/**
+ * "1.2.3" -> [1,2,3,0]; "2.27.2-e2" -> [2,27,2,2]; null se nao parseavel.
+ * O quarto componente e' o sufixo `-eN` do fork rainforest-e (FORK.md): versao
+ * do original + `-eN`, e mudanca so do fork sobre a mesma base sobe o N. Sem
+ * ele, `2.27.2-e2` empatava com `2.27.2-e1` e a recusa barrava o bump legitimo.
+ * Sem sufixo vale 0, entao `2.27.2-e1` supera `2.27.2`.
+ */
 function parseSemver(v) {
   if (typeof v !== "string") return null;
-  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v.trim());
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-e(\d+))?/.exec(v.trim());
   if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] || 0)];
 }
 
 /**
- * Compara duas versoes por componente numerico (major, minor, patch) — NUNCA
+ * Compara duas versoes por componente numerico (major, minor, patch, -eN) — NUNCA
  * comparacao de string: `"0.9.0" > "1.3.0"` e' verdadeiro em ordem lexicografica,
  * e e' justamente um dos casos que precisa recusar (D4 do design).
  * Devolve 1 se a>b, 0 se a=b, -1 se a<b, ou null se alguma nao parseia.
@@ -186,7 +193,7 @@ function compararSemver(a, b) {
   const pa = parseSemver(a);
   const pb = parseSemver(b);
   if (!pa || !pb) return null;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
   }
   return 0;
@@ -215,12 +222,13 @@ function compararSemver(a, b) {
  * Quem pegou foi rodar o artefato real no repositorio real depois do merge.
  */
 const PREFIXO_ESTADO = "docs/rainforest/estado/";
-// Registro que nada executa: o livro de repos e os relatorios das avaliacoes.
+// Registro que nada executa: os relatorios das avaliacoes de repo.
 // Em 2026-10-10 o PR #490 (so a linha do claude-cockpit no livro) precisou de
 // dois bumps e um conflito de versao com o #491; o Luis cortou: "nao faz
 // sentido mudar versao so pq adicionou algo no livro".
+// Em 2026-12-06 o livro saiu desta lista: os dados foram para a raiz de dados (design livro-fora-do-git, D1) e o que sobrou no repo é método, que chega ao cache.
 const PREFIXOS_REGISTRO = [PREFIXO_ESTADO, "relatorios/"];
-const ARQUIVOS_REGISTRO = ["vigias/livro-de-repos.md"];
+const ARQUIVOS_REGISTRO = [];
 
 function eRegistro(f) {
   return ARQUIVOS_REGISTRO.includes(f) || PREFIXOS_REGISTRO.some((p) => f.startsWith(p));

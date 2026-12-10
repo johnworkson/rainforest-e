@@ -31,6 +31,8 @@ E então **pare e espere**. Cada rodada de respostas remodela a árvore:
 decisão fechada empurra a fronteira para fora — recalcule e faça a rodada
 seguinte. Você nunca responde as próprias perguntas.
 
+Antes de montar a rodada seguinte, releia a **resposta literal** da anterior. Decisão que ela fecha não volta como `Q`. Resposta ambígua se resolve confirmando a leitura em uma linha ("entendi: uma conta de aplicação por projeto, certo?"), nunca com `Q` nova sobre o mesmo ponto (obs-repergunta-decisao-ja-dada-brainstorm, 2026-11-13).
+
 **Exceção: delegação explícita prévia.** Se ele disse, antes das perguntas, que
 pode seguir como recomendado, a rodada vira design escrito: as respostas
 recomendadas entram como decisões, com uma linha por decisão relatando o que
@@ -94,6 +96,13 @@ pergunta; o que for defeito técnico entra como risco, com a fonte. Fica antes d
 primeira rodada porque um design já reimplementou uma Issue inteira depois de
 varrer só a `main` (`varri-so-a-main-e-duplique-feature`), e uma sessão apresentou
 o bloco 1 do design sem abrir cinco ideias relevantes.
+
+**Pergunte ao repositório que decisões já moram nos arquivos que a demanda vai tocar:**
+`node scripts/conferir-fluxo.cjs deriva --arquivo <arquivo>` para cada um. Ele lista, por
+design, as decisões cuja âncora de mutação (o `de:` do plano) está naquele arquivo, intacta ou
+perdida, com o commit que a tirou. Leia o design de cada decisão listada antes da primeira
+rodada: decisão intacta é restrição que o design novo herda; âncora perdida é deriva, e o
+design antigo pode estar afirmando o que o código já não faz.
 
 ## Território
 

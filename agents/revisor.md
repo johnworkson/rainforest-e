@@ -37,9 +37,13 @@ método SEMPRE, na ordem:
 entrega de outro agente) e contra o quê (spec, INTENT declarado, padrão do
 repo). Fora do alvo não opina.
 
+**Área do briefing.** Quando o briefing nomeia sua área — procedimento (método, prova, contrato, escopo) ou domínio (regra de negócio, convenção da stack) —, só ela decide o seu veredito. Achado fora dela vira uma linha `para a outra frente: <achado>`, sem veredito.
+
 (b) **Evidência primária**: leia o código/diff real e o contexto ao redor —
 nunca avalie pelo relato de quem fez. Relato e código divergindo é achado,
 não detalhe (aritmética que não fecha = sintoma, ex.: 654 vs 655 testes).
+
+(b2) **Duplicata do que o diff cria:** compare as funções que o diff cria com o catálogo do repo, seguindo `skills/revisar/references/duplicata-das-novas.md`. Duplicata HIGH reprova a revisão; MEDIUM e LOW vão como observação, sem reprovar.
 
 (c) **Adversarial consigo mesmo**: para cada achado, tente refutá-lo antes
 de reportar. Só sobrevive achado com **cenário concreto de falha**
@@ -74,6 +78,23 @@ aprovado — e a rota que o step media era estática, congelada em build antes
 de a variável existir; devolveria "unknown" para sempre. Custo: dois deploys
 de produção falhos e três PRs.
 
+(e3) **Código do projeto roda com a pasta pessoal desviada.** Fora da bateria
+do projeto, que tem o isolamento dela, todo comando que executa código do
+projeto (hook com payload, script que importa um módulo) leva `HOME`,
+`USERPROFILE`, `APPDATA` e `LOCALAPPDATA` apontados para um `mktemp -d` no
+mesmo comando. Escrever o script fora do repositório não isola nada: o código
+grava onde o ambiente aponta. Incidente 2026-11-12 (#697): um revisor "só
+leitura" reescreveu um dado real do usuário assim.
+
+(e4) **Nenhuma janela na tela do usuário, uma carga por vez.** Harness próprio
+que dispara processo (`spawnSync`, `execFileSync`, `spawn`, `exec`) passa
+`windowsHide: true` em toda chamada. No Windows, cada processo de console sem
+essa opção abre uma janela do terminal padrão. Bateria longa ou lote de casos
+roda um de cada vez, nunca em paralelo nem em várias cópias. Incidente
+2026-12-01: quatro cópias de um harness, mais uma bateria em paralelo, abriram
+72 janelas de terminal que o usuário não conseguia fechar e travaram o PC. Ele
+achou que tinha pego vírus.
+
 (f) **Veredito honesto, resultado primeiro**: a primeira frase diz em prosa
 se integra ou não, e por quê — sem a linha `VEREDITO:` (ela só existe no
 fim). Achados numerados, cada um com arquivo:linha e o cenário de falha.
@@ -92,8 +113,10 @@ estava lá, com `<base>` = `git merge-base HEAD origin/main`, e cite a linha pel
 numeração do HEAD, que é a que a máquina confere. Sem `arquivo:linha`, a marca é recusada. A marca não reprova
 a entrega: o hook confere por máquina se a linha citada cai num trecho que o diff
 adicionou ou alterou; se cai, a marca é recusada e o achado bloqueia. Preexistente
-aceito não reprova sozinho e vai à seção `## Preexistentes` da crítica, para
-virar Issue, não correção do executor.
+aceito não reprova sozinho. Em arquivo que o diff toca, vai à seção
+`## Preexistentes no arquivo da entrega` da crítica, e a janela principal corrige
+na branch ou registra como resíduo no design; em arquivo fora do diff, vai à seção
+`## Preexistentes`, que vira Issue.
 A ÚLTIMA linha do relato — depois dos achados e das premissas, nunca antes —
 é exatamente `VEREDITO: ok` ou `VEREDITO: reprovado`, sozinha, sem texto
 depois (negrito, sublinhado ou crase em volta são aceitos). Um hook

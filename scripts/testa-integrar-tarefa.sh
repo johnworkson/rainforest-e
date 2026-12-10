@@ -54,7 +54,7 @@ caixa_nova() {
     cp "$SRC/scripts/$s" "$CX/scripts/"
   done
   cp "$SRC/scripts/lib/camadas.cjs" "$SRC/scripts/lib/primeiro-prompt-jsonl.cjs" "$SRC/scripts/lib/extrair-veredito.cjs" "$SRC/scripts/lib/baterias-vizinhas.cjs" "$CX/scripts/lib/"
-  for lib in raiz config trava-jsonl pastas-docs resolver-executavel contar-ocorrencias caminho-leve teto-despachos; do
+  for lib in raiz config trava-jsonl pastas-docs resolver-executavel caminho-real contar-ocorrencias caminho-leve slug-branch teto-despachos; do
     cp "$SRC/hooks/lib/$lib.cjs" "$CX/hooks/lib/"
   done
   export RFM_ESTADO_ROOT="$W"
@@ -252,6 +252,18 @@ igual "c1 chegou" "1" "$(grep -c '^// c1$' "$CX/src/alfa.cjs")"
 igual "c2 chegou" "1" "$(grep -c '^// c2$' "$CX/src/alfa.cjs")"
 igual "1 commit novo na branch" "1" "$(cd "$CX" && git rev-list --count "$HEAD_ANTES..HEAD")"
 
+echo "== #731: entrega com arquivo de mais de 1 MiB integra =="
+caixa_nova
+abrir_fluxo
+despachar grande
+{ printf '// '; head -c 1200000 /dev/urandom | base64 -w0; printf '
+'; } >> "$WT/src/alfa.cjs"
+agente_commita "alfa: arquivo grande"
+integrar 1
+igual "integrar tarefa 1 sai 0" "0" "$RC"
+igual "JSON diz aceito" "aceito" "$(echo "$SAIDA" | J 'j.resultado')"
+igual "1 commit novo na branch" "1" "$(cd "$CX" && git rev-list --count "$HEAD_ANTES..HEAD")"
+
 echo "== indice com stage previo recusa antes de trazer =="
 caixa_nova
 abrir_fluxo
@@ -403,6 +415,26 @@ igual "integrar tarefa com bateria de flake sai 0" "0" "$RC_FLAKE"
 igual "JSON diz aceito" "aceito" "$(echo "$SAIDA_FLAKE" | J 'j.resultado')"
 igual "estado ganha executar.flakes com a tarefa 1" "1" "$(estado_de '(j.executar.flakes||[]).filter(f=>f.tarefa===1).length')"
 igual "gate do flake e a catraca" "1" "$(estado_de '(j.executar.flakes||[]).filter(f=>String(f.gate).startsWith("catraca: ")).length')"
+
+echo "== dois commits com o trailer da mesma tarefa recusam como duplicada =="
+caixa_nova
+abrir_fluxo
+despachar dup
+(cd "$CX" && git commit -q --allow-empty -m "integra tarefa 1 (a)" --trailer "Rainforest-Tarefa: $SLUG#1" && git commit -q --allow-empty -m "integra tarefa 1 (b)" --trailer "Rainforest-Tarefa: $SLUG#1") || { echo "FALHA preparo: duplicata"; exit 1; }
+H2="$(cd "$CX" && git rev-parse HEAD)"
+H1="$(cd "$CX" && git rev-parse HEAD~1)"
+ESTADO_ANTES="$(estado_de 'j')"
+integrar 1
+ESTADO_DEPOIS="$(estado_de 'j')"
+PASSO_DUP="$(echo "$SAIDA" | J 'j.passo')"
+HEAD_DEPOIS="$(cd "$CX" && git rev-parse HEAD)"
+TUDO=nao
+if [ "$RC" = "2" ] && echo "$ERR" | grep -q '^RECUSADO: duplicada$' && echo "$ERR" | grep -q "$H1" && echo "$ERR" | grep -q "$H2" && [ "$ESTADO_ANTES" = "$ESTADO_DEPOIS" ] && [ "$HEAD_DEPOIS" = "$H2" ]; then TUDO=sim; fi
+igual "dois commits com o trailer da mesma tarefa recusam" "sim" "$TUDO"
+igual "saida de integrar sai 2" "2" "$RC"
+igual "passo duplicada" "duplicada" "$PASSO_DUP"
+igual "estado intocado pela recusa" "$ESTADO_ANTES" "$ESTADO_DEPOIS"
+igual "HEAD nao se move na recusa" "$H2" "$HEAD_DEPOIS"
 
 echo "ok: $ok   falhou: $falhou"
 [ "$falhou" -eq 0 ]

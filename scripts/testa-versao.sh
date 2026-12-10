@@ -47,7 +47,12 @@ echo
 
 # 1. A fonte tem que ser um semver de verdade. Sem isso as comparacoes abaixo
 #    passariam comparando lixo com lixo.
-if echo "$VERSAO" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+# Fork (FORK.md): a versao pode levar o sufixo -eN (ex.: 2.27.2-e1), para nao colidir
+# com os numeros do original. VERSAO_BASE e a parte numerica; no badge do shields.io o
+# hifen do sufixo vira '--'.
+VERSAO_BASE="${VERSAO%%-*}"
+VERSAO_BADGE="${VERSAO//-/--}"
+if echo "$VERSAO" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-e[0-9]+)?$'; then
   ok=$((ok+1)); echo "  ok   a versao da fonte e um semver ($VERSAO)"
 else
   falhou=$((falhou+1)); echo "  FALHA a versao da fonte nao e um semver (veio '$VERSAO')"
@@ -75,7 +80,7 @@ semvers_do_readme() {
   grep -on '[0-9][0-9]*\(\.[0-9][0-9]*\)\{1,\}' README.md \
     | awk -F: '{n=split($2,p,"."); if (n==3) print $1":"$2}'
 }
-DIVERGENTES="$(semvers_do_readme | grep -v ":${VERSAO}$" || true)"
+DIVERGENTES="$(semvers_do_readme | grep -v ":${VERSAO_BASE}$" || true)"
 # `grep -c` conta LINHAS com ocorrencia, nao ocorrencias — e o badge tem duas na
 # mesma linha (o src da imagem e o alt). Contar por linha diria "1 semver" com
 # dois presentes, que e justamente o tipo de numero que engana quem le a saida.
@@ -92,7 +97,7 @@ fi
 # 4. O badge tem que existir. Sem esta assercao, apagar o badge faria a checagem
 #    3 passar por vacuidade — zero divergencia porque zero ocorrencia. Gate que
 #    passa por ausencia de dado e a armadilha que ja mordeu este repo antes.
-BADGE="$(grep -c "badge/vers%C3%A3o-${VERSAO}-" README.md | tr -d ' \r\n' || echo 0)"
+BADGE="$(grep -c "badge/vers%C3%A3o-${VERSAO_BADGE}-" README.md | tr -d ' \r\n' || echo 0)"
 igual "o badge de versao existe no README e aponta para $VERSAO" "$BADGE" "1"
 
 # 5. Se o marketplace.json declarar versao um dia, ela entra na conta sozinha.

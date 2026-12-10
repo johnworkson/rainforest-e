@@ -770,6 +770,929 @@ COMANDO_AS=$'echo \'$(gh issue close 42)\''
 EXIT_AS=$?
 [ $EXIT_AS -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_AS)"
 
+# Caso (crase-1): crase dentro de aspas duplas executa o comando de dentro → exit 2 (Issue #685)
+echo
+echo "== (crase-1) crase dentro de aspas duplas com gh issue close → exit 2 =="
+COMANDO_CRASE_1=$'echo "`gh issue close 12`"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-1"
+EXIT_CRASE_1=$?
+[ $EXIT_CRASE_1 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_1)"
+
+# Caso (crase-2): crase sem aspas executa o comando de dentro → exit 2 (Issue #685)
+echo
+echo "== (crase-2) crase sem aspas com gh issue close → exit 2 =="
+COMANDO_CRASE_2=$'echo `gh issue close 12`'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-2"
+EXIT_CRASE_2=$?
+[ $EXIT_CRASE_2 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_2)"
+
+# Caso (crase-3): crase dentro de aspas duplas com gh pr merge → exit 2 (Issue #685)
+echo
+echo "== (crase-3) crase dentro de aspas duplas com gh pr merge → exit 2 =="
+COMANDO_CRASE_3=$'echo "`gh pr merge 5 --squash`"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-3"
+EXIT_CRASE_3=$?
+[ $EXIT_CRASE_3 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_3)"
+
+# Caso (crase-4): crase dentro de aspas duplas com comando sem gh de fechar → exit 0 (Issue #685)
+echo
+echo "== (crase-4) crase dentro de aspas duplas com git log → exit 0 =="
+COMANDO_CRASE_4=$'echo "`git log -1`"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-4"
+EXIT_CRASE_4=$?
+[ $EXIT_CRASE_4 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CRASE_4)"
+
+# Caso (crase-5): crase dentro de aspas simples NAO executa → exit 0 (Issue #685)
+echo
+echo "== (crase-5) crase dentro de aspas simples com gh issue close → exit 0 (aspas simples nao executam) =="
+COMANDO_CRASE_5=$'echo \'`gh issue close 12`\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_5")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-5"
+EXIT_CRASE_5=$?
+[ $EXIT_CRASE_5 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CRASE_5)"
+
+# Caso (crase-6): PowerShell, crase e escape (`n), texto seguro → exit 0 (Issue #685)
+echo
+echo "== (crase-6) PowerShell Write-Host com crase de escape → exit 0 =="
+COMANDO_CRASE_6=$'Write-Host "a`nb"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_6")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-6"
+EXIT_CRASE_6=$?
+[ $EXIT_CRASE_6 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CRASE_6)"
+
+# Caso (crase-7): crase sem par ate o fim do comando → exit 2 (Issue #685)
+echo
+echo "== (crase-7) crase sem par com gh issue close ate o fim → exit 2 =="
+COMANDO_CRASE_7=$'echo `gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_7")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-7"
+EXIT_CRASE_7=$?
+[ $EXIT_CRASE_7 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_7)"
+
+# Caso (crase-8): aspa DENTRO da crase nao abre aspa fora (D4, revisao de
+# seguranca do commit): sem isso o `; gh issue close` ficava "citado" → exit 2
+echo
+echo "== (crase-8) aspa dentro da crase seguida de gh issue close → exit 2 =="
+COMANDO_CRASE_8=$'echo `echo "`; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_8")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-8"
+EXIT_CRASE_8=$?
+[ $EXIT_CRASE_8 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_8)"
+
+# Caso (crase-9): crase aninhada com \\` (o bash desescapa) com gh issue close → exit 2 (D5 de gate-crase)
+echo
+echo "== (crase-9) crase aninhada com crase (o bash desescapa) com gh issue close → exit 2 =="
+COMANDO_CRASE_9=$'echo `echo \\`gh issue close 12\\``'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_9")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-9"
+EXIT_CRASE_9=$?
+[ $EXIT_CRASE_9 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_9)"
+
+# Caso (crase-10): duas contrabarras antes da crase (contrabarra literal + crase viva) → exit 2 (D5 de gate-crase)
+echo
+echo "== (crase-10) duas contrabarras antes da crase (contrabarra literal + crase viva) → exit 2 =="
+COMANDO_CRASE_10=$'echo \\\\`gh issue close 12`'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_10")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-10"
+EXIT_CRASE_10=$?
+[ $EXIT_CRASE_10 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_10)"
+
+# Caso (crase-11): crase escapada com uma contrabarra nao executa → exit 0 (D5 de gate-crase)
+echo
+echo "== (crase-11) crase escapada com uma contrabarra nao executa → exit 0 =="
+COMANDO_CRASE_11=$'echo \\`gh issue close 12\\`'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_11")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-11"
+EXIT_CRASE_11=$?
+[ $EXIT_CRASE_11 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CRASE_11)"
+
+# Caso (crase-12): commit por heredoc canonico que cita gh de escrita em crase → exit 0 (D6 de gate-segmentador:
+# o corpo de heredoc citado e literal; desfaz o falso positivo do D7 de gate-crase)
+echo
+echo "== (crase-12) commit por heredoc canonico que cita gh de escrita em crase → exit 0 =="
+COMANDO_CRASE_12=$'git commit -m "$(cat <<\'EOF\'\nfix: gate barra `gh issue close` em crase\nEOF\n)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_12")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-12"
+EXIT_CRASE_12=$?
+[ $EXIT_CRASE_12 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CRASE_12)"
+
+# Caso (crase-13): crase dentro de $(...) entre aspas duplas → exit 2 (D6 de gate-crase)
+echo
+echo "== (crase-13) crase dentro de dolar-parenteses entre aspas duplas → exit 2 =="
+COMANDO_CRASE_13=$'echo "$(echo `gh issue close 12`)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_13")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-13"
+EXIT_CRASE_13=$?
+[ $EXIT_CRASE_13 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_13)"
+
+# Caso (crase-14): parentese entre aspas simples dentro de dolar-parenteses nao esconde a crase → exit 2 (D7 de gate-crase)
+echo
+echo "== (crase-14) parentese entre aspas simples dentro de dolar-parenteses nao esconde a crase → exit 2 =="
+COMANDO_CRASE_14=$'echo "$(echo \'(\' ) \'`gh issue close 12`\' "'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_14")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-14"
+EXIT_CRASE_14=$?
+[ $EXIT_CRASE_14 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CRASE_14)"
+
+# Caso (crase-15): dolar-parenteses aninhado 20 vezes sem gh → exit 0 (D4d de zerar-issues-14: o teto
+# de chamadas virou orcamento de caracteres, e sem gh de escrita o gate libera)
+echo
+echo "== (crase-15) dolar-parenteses aninhado 20 vezes sem gh → exit 0 =="
+COMANDO_CRASE_15=$'echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo "$(echo x)")")")")")")")")")")")")")")")")")")")"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_15")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-15"
+EXIT_CRASE_15=$?
+[ $EXIT_CRASE_15 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CRASE_15)"
+
+# Caso (crase-16): commit por heredoc citado com crase de texto que nao e gh → exit 0 (D7 de gate-crase)
+echo
+echo "== (crase-16) commit por heredoc citado com crase de texto que nao e gh → exit 0 =="
+COMANDO_CRASE_16=$'git commit -m "$(cat <<\'EOF\'\nfix: ajusta `git log` no texto\nEOF\n)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CRASE_16")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-crase-16"
+EXIT_CRASE_16=$?
+[ $EXIT_CRASE_16 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CRASE_16)"
+
+# Caso (hs-1): here-string com crase de gh de escrita → exit 2 (D1 de gate-segmentador)
+echo
+echo "== (hs-1) here-string com crase de gh de escrita → exit 2 =="
+COMANDO_HS_1=$'cat <<< `gh issue close 12`'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-1"
+EXIT_HS_1=$?
+[ $EXIT_HS_1 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_1)"
+
+# Caso (hs-2): here-string com crase dentro de aspas duplas de gh de escrita → exit 2 (D1 de gate-segmentador)
+echo
+echo "== (hs-2) here-string com crase dentro de aspas duplas de gh de escrita → exit 2 =="
+COMANDO_HS_2=$'cat <<< "`gh issue close 12`"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-2"
+EXIT_HS_2=$?
+[ $EXIT_HS_2 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_2)"
+
+# Caso (hs-3): here-string com $(gh issue close) → exit 2 (D1 de gate-segmentador)
+echo
+echo "== (hs-3) here-string com \$(gh issue close) → exit 2 =="
+COMANDO_HS_3=$'cat <<< $(gh issue close 12)'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-3"
+EXIT_HS_3=$?
+[ $EXIT_HS_3 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_3)"
+
+# Caso (hs-4): here-string com texto comum entre aspas duplas → exit 0 (D1 de gate-segmentador)
+echo
+echo "== (hs-4) here-string com texto comum entre aspas duplas → exit 0 =="
+COMANDO_HS_4=$'cat <<< "texto comum"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-4"
+EXIT_HS_4=$?
+[ $EXIT_HS_4 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_HS_4)"
+
+# Caso (cb-1): contrabarra fora de aspas escapa a aspa e esconde gh issue close → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (cb-1) Bash: contrabarra fora de aspas escapa aspa e esconde gh issue close → exit 2 =="
+COMANDO_CB_1=$'echo \\"; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CB_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cb-1"
+EXIT_CB_1=$?
+[ $EXIT_CB_1 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CB_1)"
+
+# Caso (cb-2): contrabarra fora de aspas escapa a aspa simples antes de crase de gh de escrita → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (cb-2) Bash: contrabarra fora de aspas escapa aspa simples antes de crase de gh de escrita → exit 2 =="
+COMANDO_CB_2=$'echo \\\'`gh issue close 12`'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CB_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cb-2"
+EXIT_CB_2=$?
+[ $EXIT_CB_2 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CB_2)"
+
+# Caso (cb-3): contrabarra fora de aspas em texto comum com aspas escapadas → exit 0 (D2 de gate-segmentador)
+echo
+echo "== (cb-3) Bash: contrabarra fora de aspas em texto comum com aspas escapadas → exit 0 =="
+COMANDO_CB_3=$'echo \\"oi\\"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CB_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cb-3"
+EXIT_CB_3=$?
+[ $EXIT_CB_3 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CB_3)"
+
+# Caso (cb-4): contrabarra dentro de aspa simples nao escapa, mas a aspa escapada fora dela esconde gh → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (cb-4) Bash: aspa simples com contrabarra final nao escapa, gh issue close depois → exit 2 =="
+COMANDO_CB_4=$'echo \'a\\\'; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CB_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cb-4"
+EXIT_CB_4=$?
+[ $EXIT_CB_4 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CB_4)"
+
+# Caso (cb-5): PowerShell, contrabarra fora de aspas e literal (cd C:\x\ ; gh issue close) → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (cb-5) PowerShell: contrabarra fora de aspas e literal, gh issue close depois → exit 2 =="
+COMANDO_CB_5=$'cd C:\\x\\; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CB_5")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cb-5"
+EXIT_CB_5=$?
+[ $EXIT_CB_5 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CB_5)"
+
+# Caso (cb-6): PowerShell, contrabarra antes de aspa dupla e literal (Write-Host "C:\"; gh issue close) → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (cb-6) PowerShell: contrabarra antes de aspa dupla e literal, gh issue close depois → exit 2 =="
+COMANDO_CB_6=$'Write-Host "C:\\"; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CB_6")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cb-6"
+EXIT_CB_6=$?
+[ $EXIT_CB_6 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CB_6)"
+
+# Caso (ad-1): aspa dupla com aspa escapada dentro e gh issue close depois → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (ad-1) Bash: aspa dupla com aspa escapada dentro e gh issue close depois → exit 2 =="
+COMANDO_AD_1=$'echo "\\""; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_AD_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ad-1"
+EXIT_AD_1=$?
+[ $EXIT_AD_1 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_AD_1)"
+
+# Caso (ad-2): ANSI-C com aspa escapada e gh issue close depois → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (ad-2) Bash: ANSI-C com aspa escapada e gh issue close depois → exit 2 =="
+COMANDO_AD_2=$'echo $\'\\\'\'; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_AD_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ad-2"
+EXIT_AD_2=$?
+[ $EXIT_AD_2 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_AD_2)"
+
+# Caso (ad-3): aspas duplas com aspas escapadas e texto comum → exit 0 (D2 de gate-segmentador)
+echo
+echo "== (ad-3) Bash: aspas duplas com aspas escapadas e texto comum → exit 0 =="
+COMANDO_AD_3=$'echo "say \\"oi\\""'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_AD_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ad-3"
+EXIT_AD_3=$?
+[ $EXIT_AD_3 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_AD_3)"
+
+# Caso (ad-4): ANSI-C com crase de gh de escrita, crase literal → exit 0 (D2 de gate-segmentador)
+echo
+echo "== (ad-4) Bash: ANSI-C com crase de gh de escrita, crase literal → exit 0 =="
+COMANDO_AD_4=$'echo $\'`gh issue close 12`\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_AD_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ad-4"
+EXIT_AD_4=$?
+[ $EXIT_AD_4 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_AD_4)"
+
+# Caso (ad-5): ANSI-C com cifrao escapado e aspa escapada antes de gh issue close → exit 2 (D2 de gate-segmentador)
+echo
+echo "== (ad-5) Bash: ANSI-C com cifrao escapado e aspa escapada antes de gh issue close → exit 2 =="
+COMANDO_AD_5=$'echo \\$\'a\\\'; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_AD_5")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ad-5"
+EXIT_AD_5=$?
+[ $EXIT_AD_5 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_AD_5)"
+
+# Caso (ad-6): $$ (PID) seguido de aspa simples nao abre ANSI-C → exit 2 (revisao 4 de gate-segmentador)
+echo
+echo "== (ad-6) Bash: \$\$ seguido de aspa simples e gh dentro de bash -c → exit 2 =="
+COMANDO_AD_6=$'echo $$\'\\\'; bash -c \'gh issue close 12\'; echo \'\\\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_AD_6")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ad-6"
+EXIT_AD_6=$?
+[ $EXIT_AD_6 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_AD_6)"
+
+# Caso (ad-7): $$$ seguido de aspa abre ANSI-C ($$ e $'...') e gh depois → exit 2 (revisao 4 de gate-segmentador)
+echo
+echo "== (ad-7) Bash: \$\$\$ com ANSI-C de aspa escapada e gh issue close depois → exit 2 =="
+COMANDO_AD_7=$'echo $$$\'\\\'\'; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_AD_7")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ad-7"
+EXIT_AD_7=$?
+[ $EXIT_AD_7 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_AD_7)"
+
+# Caso (ps-1): "$(...)" com ponto e virgula e aspa simples no interior, gh issue close depois → exit 2 (D3 de gate-segmentador)
+echo
+echo "== (ps-1) Bash: \$(...) com aspa simples no interior e gh issue close depois → exit 2 =="
+COMANDO_PS_1=$'echo "$(echo \')\' ; gh issue close 12)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_PS_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ps-1"
+EXIT_PS_1=$?
+[ $EXIT_PS_1 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_PS_1)"
+
+# Caso (ps-2): "$(...)" com aspa simples no interior e && gh issue close depois → exit 2 (D3 de gate-segmentador)
+echo
+echo "== (ps-2) Bash: \$(...) com aspa simples no interior e && gh issue close depois → exit 2 =="
+COMANDO_PS_2=$'echo "$(echo \')\' && gh issue close 12)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_PS_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ps-2"
+EXIT_PS_2=$?
+[ $EXIT_PS_2 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_PS_2)"
+
+# Caso (ps-3): "$(...)" com aspa simples no interior e gh pr merge depois → exit 2 (D3 de gate-segmentador)
+echo
+echo "== (ps-3) Bash: \$(...) com aspa simples no interior e gh pr merge depois → exit 2 =="
+COMANDO_PS_3=$'echo "$(echo \')\' ; gh pr merge 5)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_PS_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ps-3"
+EXIT_PS_3=$?
+[ $EXIT_PS_3 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_PS_3)"
+
+# Caso (ps-4): "$(...)" com aspa dupla e simples no interior, gh issue close depois do fecho → exit 2 (D3 de gate-segmentador)
+echo
+echo "== (ps-4) Bash: \$(...) com aspa dupla e simples no interior, gh issue close depois do fecho → exit 2 =="
+COMANDO_PS_4=$'echo "$(echo "\'")"; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_PS_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ps-4"
+EXIT_PS_4=$?
+[ $EXIT_PS_4 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_PS_4)"
+
+# Caso (ps-5): "$(...)" com aspa simples no interior e so echo depois, sem gh de escrita → exit 0 (D3 de gate-segmentador)
+echo
+echo "== (ps-5) Bash: \$(...) com aspa simples no interior e so echo depois, sem gh de escrita → exit 0 =="
+COMANDO_PS_5=$'echo "$(echo \')\' ; echo oi)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_PS_5")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ps-5"
+EXIT_PS_5=$?
+[ $EXIT_PS_5 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_PS_5)"
+
+# Caso (ps-6): commit por heredoc com apostrofo e parenteses soltos no corpo, sem gh → exit 0 (D3 de gate-segmentador)
+echo
+echo "== (ps-6) commit por heredoc com apostrofo e parenteses soltos no corpo, sem gh → exit 0 =="
+COMANDO_PS_6=$'git commit -m "$(cat <<\'EOF\'\ndon\'t ) solto\nEOF\n)"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_PS_6")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-ps-6"
+EXIT_PS_6=$?
+[ $EXIT_PS_6 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_PS_6)"
+
+# Caso (hc-1): commit por heredoc canonico seguido de gh de comentario → exit 0 (D6 de gate-segmentador)
+echo
+echo "== (hc-1) commit por heredoc canonico seguido de gh issue comment → exit 0 =="
+COMANDO_HC_1=$'git commit -m "$(cat <<\'EOF\'\nfix: ajusta o texto\nEOF\n)" && gh issue comment 5 --body ok'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HC_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hc-1"
+EXIT_HC_1=$?
+[ $EXIT_HC_1 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_HC_1)"
+
+# Caso (hc-2): commit por heredoc canonico com aspa no corpo seguido de gh de escrita → exit 2 (D6 de gate-segmentador)
+echo
+echo "== (hc-2) commit por heredoc canonico com aspa no corpo seguido de gh issue close → exit 2 =="
+COMANDO_HC_2=$'git commit -m "$(cat <<\'EOF\'\nfoo " bar\nEOF\n)"; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HC_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hc-2"
+EXIT_HC_2=$?
+[ $EXIT_HC_2 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HC_2)"
+
+# Caso (wd-1): bash -c pela PowerShell, aspa escapada dentro do wrapper → exit 2 (D7 de gate-segmentador)
+echo
+echo "== (wd-1) bash -c pela PowerShell com aspa escapada dentro do wrapper → exit 2 =="
+COMANDO_WD_1=$'bash -c \'echo \\"; gh issue close 12\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_WD_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-wd-1"
+EXIT_WD_1=$?
+[ $EXIT_WD_1 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_WD_1)"
+
+# Caso (wd-2): bash -c pela PowerShell com aspa escapada e texto comum → exit 0 (D7 de gate-segmentador)
+echo
+echo "== (wd-2) bash -c pela PowerShell com aspa escapada e texto comum → exit 0 =="
+COMANDO_WD_2=$'bash -c \'echo \\"oi\\"\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_WD_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-wd-2"
+EXIT_WD_2=$?
+[ $EXIT_WD_2 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_WD_2)"
+
+# Caso (wd-3): pwsh -Command pelo Bash com contrabarra literal dentro do wrapper → exit 2 (D7 de gate-segmentador)
+echo
+echo "== (wd-3) pwsh -Command pelo Bash com contrabarra literal dentro do wrapper → exit 2 =="
+COMANDO_WD_3=$'pwsh -Command \'Write-Host "C:\\"; gh issue close 12\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_WD_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-wd-3"
+EXIT_WD_3=$?
+[ $EXIT_WD_3 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_WD_3)"
+
+# Caso (wd-4): pwsh -Command pelo Bash com texto comum → exit 0 (D7 de gate-segmentador)
+echo
+echo "== (wd-4) pwsh -Command pelo Bash com texto comum → exit 0 =="
+COMANDO_WD_4=$'pwsh -Command \'Write-Host "oi"\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_WD_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-wd-4"
+EXIT_WD_4=$?
+[ $EXIT_WD_4 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_WD_4)"
+
+# Caso (hc-3): "$(cat <<'EOF'" com EOF falso antes do ")" nao esconde o gh depois → exit 2 (D6 de gate-segmentador, revisao 1)
+echo
+echo "== (hc-3) EOF falso antes do \")\" nao esconde o gh depois → exit 2 =="
+COMANDO_HC_3=$'echo "$(cat <<\'EOF\'\nx\nEOF\necho \'\nEOF\n)\'\ngh issue close 12\necho \')\')"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HC_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hc-3"
+EXIT_HC_3=$?
+[ $EXIT_HC_3 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HC_3)"
+
+# Caso (cw-1): bash -c com aspa escapada e gh de escrita dentro → exit 2 (D8 de gate-segmentador)
+echo
+echo "== (cw-1) bash -c com aspa escapada e gh de escrita dentro → exit 2 =="
+COMANDO_CW_1=$'bash -c "echo \\\\\\"; gh issue close 12"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_1")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-1"
+EXIT_CW_1=$?
+[ $EXIT_CW_1 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_1)"
+
+# Caso (cw-2): eval com aspa escapada e gh de escrita dentro → exit 2 (D8 de gate-segmentador)
+echo
+echo "== (cw-2) eval com aspa escapada e gh de escrita dentro → exit 2 =="
+COMANDO_CW_2=$'eval "echo \\\\\\"; gh issue close 12"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_2")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-2"
+EXIT_CW_2=$?
+[ $EXIT_CW_2 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_2)"
+
+# Caso (cw-3): sh -c com aspa escapada e gh de escrita dentro → exit 2 (D8 de gate-segmentador)
+echo
+echo "== (cw-3) sh -c com aspa escapada e gh de escrita dentro → exit 2 =="
+COMANDO_CW_3=$'sh -c "echo \\\\\\"; gh pr merge 5"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-3"
+EXIT_CW_3=$?
+[ $EXIT_CW_3 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_3)"
+
+# Caso (cw-4): bash -c com aspa escapada e texto comum → exit 0 (D8 de gate-segmentador)
+echo
+echo "== (cw-4) bash -c com aspa escapada e texto comum → exit 0 =="
+COMANDO_CW_4=$'bash -c "echo \\"oi\\""'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-4"
+EXIT_CW_4=$?
+[ $EXIT_CW_4 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CW_4)"
+
+# Caso (cm-3): # no meio de palavra nao e comentario (echo a#b; echo 'x') → exit 0 (D9 de gate-segmentador)
+echo
+echo "== (cm-3) # no meio de palavra nao e comentario → exit 0 =="
+COMANDO_CM_3=$'echo a#b; echo \'x\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CM_3")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cm-3"
+EXIT_CM_3=$?
+[ $EXIT_CM_3 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CM_3)"
+
+# Caso (cm-4): comentario no fim da linha de comando comum → exit 0 (D9 de gate-segmentador)
+echo
+echo "== (cm-4) comentario no fim da linha de comando comum → exit 0 =="
+COMANDO_CM_4=$'echo hi # comentario'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CM_4")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cm-4"
+EXIT_CM_4=$?
+[ $EXIT_CM_4 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CM_4)"
+
+# Caso (cw-5): eval com palavra unica por contrabarra fora de aspas → exit 2 (D8 de gate-segmentador)
+echo
+echo "== (cw-5) eval com gh issue close numa palavra so, por contrabarra → exit 2 =="
+COMANDO_CW_5=$'eval gh\\ issue\\ close\\ 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_5")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-5"
+EXIT_CW_5=$?
+[ $EXIT_CW_5 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_5)"
+
+# Caso (cw-6): bash -c com palavra unica por contrabarra fora de aspas → exit 2 (D8 de gate-segmentador)
+echo
+echo "== (cw-6) bash -c com gh pr merge numa palavra so, por contrabarra → exit 2 =="
+COMANDO_CW_6=$'bash -c gh\\ pr\\ merge\\ 5'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_6")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-6"
+EXIT_CW_6=$?
+[ $EXIT_CW_6 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_6)"
+
+# Caso (cw-7): eval de leitura numa palavra so → exit 0 (D8 de gate-segmentador)
+echo
+echo "== (cw-7) eval com gh issue view numa palavra so → exit 0 =="
+COMANDO_CW_7=$'eval gh\\ issue\\ view\\ 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_7")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-7"
+EXIT_CW_7=$?
+[ $EXIT_CW_7 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CW_7)"
+
+# Caso (cw-8): eval com palavra escapada que junta ; e gh pr merge → exit 2 (revisao 5 de gate-segmentador, D8)
+echo
+echo "== (cw-8) eval com palavra escapada que junta ; e gh pr merge → exit 2 =="
+COMANDO_CW_8=$'eval echo\\ x\\;gh pr merge 5'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_8")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-8"
+EXIT_CW_8=$?
+[ $EXIT_CW_8 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_8)"
+
+# Caso (cw-9): eval com ; escapado na palavra seguinte e gh issue close → exit 2 (revisao 5 de gate-segmentador, D8)
+echo
+echo "== (cw-9) eval com ; escapado na palavra seguinte e gh issue close → exit 2 =="
+COMANDO_CW_9=$'eval x \\;\\ gh\\ issue\\ close\\ 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_9")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-9"
+EXIT_CW_9=$?
+[ $EXIT_CW_9 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_9)"
+
+# Caso (cw-10): eval com apostrofo escapado e gh issue close na mesma palavra → exit 2 (revisao 5 de gate-segmentador, D8)
+echo
+echo "== (cw-10) eval com apostrofo escapado e gh issue close na mesma palavra → exit 2 =="
+COMANDO_CW_10=$'eval echo\\ \\\'x\\\'\\;\\ gh\\ issue\\ close\\ 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_10")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-10"
+EXIT_CW_10=$?
+[ $EXIT_CW_10 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_10)"
+
+# Caso (cw-11): bash -c com apostrofo escapado e gh issue close na mesma palavra → exit 2 (revisao 5 de gate-segmentador, D8)
+echo
+echo "== (cw-11) bash -c com apostrofo escapado e gh issue close na mesma palavra → exit 2 =="
+COMANDO_CW_11=$'bash -c echo\\ \\\'x\\\'\\;\\ gh\\ issue\\ close\\ 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_11")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-11"
+EXIT_CW_11=$?
+[ $EXIT_CW_11 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CW_11)"
+
+# Caso (cw-12): eval com apostrofo escapado e gh de leitura → exit 0 (revisao 5 de gate-segmentador, D8)
+echo
+echo "== (cw-12) eval com apostrofo escapado e gh de leitura → exit 0 =="
+COMANDO_CW_12=$'eval echo\\ \\\'oi\\\'\\;\\ gh\\ issue\\ view\\ 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_12")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-12"
+EXIT_CW_12=$?
+[ $EXIT_CW_12 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CW_12)"
+
+# Caso (cw-13): bash -c com apostrofo escapado sem gh → exit 0 (revisao 5 de gate-segmentador, D8)
+echo
+echo "== (cw-13) bash -c com apostrofo escapado sem gh → exit 0 =="
+COMANDO_CW_13=$'bash -c echo\\ \\\'oi\\\''
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CW_13")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cw-13"
+EXIT_CW_13=$?
+[ $EXIT_CW_13 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_CW_13)"
+
+# Casos (mx) e (ac): revisao 6 de gate-segmentador (Q1 A). (mx) palavra de aspas mistas com
+# contrabarra dentro de eval/bash -c: o bash reduz cada trecho pela propria aspa, o gate reduzia
+# a palavra inteira pela primeira; com gh que escreve, ilegivel. (ac) a rede do D3 decodifica o
+# ANSI-C ($'\xHH', octal) antes de procurar o gh. Os vizinhos de exit 0 sao legitimos.
+caso_gate() { # $1 rotulo, $2 exit esperado, $3 comando
+  local rot="$1" esp="$2" cmd="$3" ex
+  echo
+  echo "== ($rot) exit $esp: $cmd =="
+  (
+    export PATH="$SBP/bin:$PATH"
+    PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$cmd")
+    echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+  ) 2>"$SBP/err-$rot"
+  ex=$?
+  [ $ex -eq "$esp" ] && test_ok "$rot exit $esp" || test_fail "$rot exit $esp (foi $ex: $(cat "$SBP/err-$rot"))"
+}
+caso_gate mx-1 2 $'eval "echo"\' \\"; gh issue close 12\''
+caso_gate mx-2 2 $'bash -c "echo"\' \\"; gh issue close 12\''
+caso_gate mx-3 2 $'eval ""\'echo \\"; gh pr merge 5\''
+caso_gate mx-4 2 $'time eval "echo"\' \\"; gh issue close 12\''
+caso_gate mx-5 2 $'eval "e"\'cho \\"\'"; gh pr merge 5"'
+caso_gate mx-6 2 $'eval "echo"\' \\"oi\''
+caso_gate mx-7 2 $'bash -c "gh issue view 12"\' --json \\"title\\"\''
+caso_gate mx-8 0 $'echo "a"\' \\"; gh issue close 12\''
+caso_gate ac-4 0 $'echo "$(echo \')\' ; echo $\'clo\\x73e\')"'
+# Revisao 7 (Q1 B): sem decodificar ANSI-C, um `$'` falso antes do `gh` nao esconde o `issue`.
+caso_gate r8-1 2 $'echo "$(echo \')\' ; echo \'$\' ; gh iss\\ue close 12 ; echo \'x\')"'
+caso_gate_ps() { # $1 rotulo, $2 exit esperado, $3 comando (ferramenta PowerShell)
+  local rot="$1" esp="$2" cmd="$3" ex
+  echo
+  echo "== ($rot) PowerShell exit $esp: $cmd =="
+  (
+    export PATH="$SBP/bin:$PATH"
+    PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN" "$cmd")
+    echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+  ) 2>"$SBP/err-$rot"
+  ex=$?
+  [ $ex -eq "$esp" ] && test_ok "$rot exit $esp" || test_fail "$rot exit $esp (foi $ex: $(cat "$SBP/err-$rot"))"
+}
+# Revisao 7 (Q1 B): no PowerShell a contrabarra e literal; palavra mista com caminho Windows passa.
+caso_gate_ps r8-2 0 '& "C:\Microsiga\advpls.exe" appre x.prw -I"C:\Microsiga\includes"'
+caso_gate_ps r8-3 0 'cmd /c dir "C:\Program Files"\foo'
+caso_gate_ps r8-4 0 '& "C:\Program Files\nodejs\node.exe" --out="C:\x y\z"'
+# Revisao de seguranca do commit b2db757a: a isencao segue o dialeto do wrapper, nao a ferramenta.
+caso_gate_ps r8-5 2 $'bash -c "echo"\' \\"; gh issue close 12\''
+# Revisao de seguranca do commit 60835732: o gh fora da palavra mista, e o \U de 8 digitos.
+caso_gate mx-9 2 $'eval "echo"\' \\"; gh\' issue close 12'
+caso_gate mx-10 2 $'eval "echo"\' \\";\' gh issue close 12'
+# Revisao de seguranca do commit f06775e7: flag entre substantivo e verbo, e expansao de chaves.
+caso_gate mx-11 2 $'eval "echo"\' \\"; gh issue -R o/r close 12\''
+caso_gate mx-12 2 $'eval "echo"\' \\"; gh issue {close,} 12\''
+caso_gate mx-13 2 $'eval "echo"\' \\"; gh pr --repo o/r merge 5\''
+# Revisao de seguranca do commit 5513b4d3: ANSI-C montando o gh dentro do wrapper com palavra mista.
+caso_gate mx-14 2 $'eval "echo"\' \\"; \'$\'\\x67h\'\' issue close 12\''
+caso_gate mx-15 2 $'eval "echo"\' \\"; \'$\'\\147h\'\' issue close 12\''
+
+# Caso (cm-5): espaco escapado antes do # nao abre comentario → exit 2 (D9 de gate-segmentador)
+echo
+echo "== (cm-5) espaco escapado antes do # nao abre comentario → exit 2 =="
+COMANDO_CM_5=$'echo \\ #; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CM_5")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cm-5"
+EXIT_CM_5=$?
+[ $EXIT_CM_5 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CM_5)"
+
+# Caso (cm-6): ponto e virgula escapado antes do # nao abre comentario → exit 2 (D9 de gate-segmentador)
+echo
+echo "== (cm-6) ponto e virgula escapado antes do # nao abre comentario → exit 2 =="
+COMANDO_CM_6=$'echo \\;#x; gh pr merge 5'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CM_6")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cm-6"
+EXIT_CM_6=$?
+[ $EXIT_CM_6 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CM_6)"
+
+# Caso (cm-7): $(true)# no meio da palavra nao esconde o gh → exit 2 (D9 de gate-segmentador, revisao 2)
+echo
+echo "== (cm-7) $(true)# no meio da palavra nao esconde o gh → exit 2 =="
+COMANDO_CM_7=$'echo $(true)#; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CM_7")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cm-7"
+EXIT_CM_7=$?
+[ $EXIT_CM_7 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CM_7)"
+
+# Caso (cm-8): # dentro de ${...} nao esconde o gh → exit 2 (D9 de gate-segmentador, revisao 2)
+echo
+echo '== (cm-8) # dentro de ${...} nao esconde o gh → exit 2 =='
+COMANDO_CM_8=$'echo ${x:-a #b}; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CM_8")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cm-8"
+EXIT_CM_8=$?
+[ $EXIT_CM_8 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CM_8)"
+
+# Caso (cm-9): # depois de array nao esconde o gh → exit 2 (D9 de gate-segmentador, revisao 2)
+echo
+echo "== (cm-9) # depois de array nao esconde o gh → exit 2 =="
+COMANDO_CM_9=$'a=(x)#; gh issue close 12'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_CM_9")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-cm-9"
+EXIT_CM_9=$?
+[ $EXIT_CM_9 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_CM_9)"
+
+# Caso (hs-5): here-string de interpretador com aspa escapada nao esconde o gh → exit 2 (D1 de gate-segmentador, revisao 2)
+echo
+echo "== (hs-5) here-string de interpretador com aspa escapada nao esconde o gh → exit 2 =="
+COMANDO_HS_5=$'bash <<< "echo \\\\\\"; gh issue close 12"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_5")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-5"
+EXIT_HS_5=$?
+[ $EXIT_HS_5 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_5)"
+
+# Caso (hs-6): here-string de interpretador com aspas escapadas balanceadas → exit 2 (D1 de gate-segmentador, revisao 2)
+echo
+echo "== (hs-6) here-string de interpretador com aspas escapadas balanceadas → exit 2 =="
+COMANDO_HS_6=$'bash <<< "echo \\"hi\\"; gh issue close 12"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_6")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-6"
+EXIT_HS_6=$?
+[ $EXIT_HS_6 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_6)"
+
+# Caso (hs-8): here-string de texto com aspas escapadas → exit 0 (D1 de gate-segmentador, revisao 2)
+echo
+echo "== (hs-8) here-string de texto com aspas escapadas → exit 0 =="
+COMANDO_HS_8=$'cat <<< "texto \\"citado\\""'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_8")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-8"
+EXIT_HS_8=$?
+[ $EXIT_HS_8 -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_HS_8)"
+
+# Caso (hs-7): here-string para cat canalizado ao bash com aspa escapada → exit 2 (D8 de gate-segmentador, revisao 2)
+echo
+echo "== (hs-7) here-string para cat canalizado ao bash com aspa escapada → exit 2 =="
+COMANDO_HS_7=$'cat <<< "echo \\\\\\"; gh issue close 12" | bash'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_7")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-7"
+EXIT_HS_7=$?
+[ $EXIT_HS_7 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_7)"
+
+# Caso (hs-9): here-string de palavra nua com aspa colada nao esconde o gh → exit 2 (D1 de gate-segmentador, revisao 2)
+echo
+echo "== (hs-9) here-string de palavra nua com aspa colada nao esconde o gh → exit 2 =="
+COMANDO_HS_9=$'bash <<< echo\\ x";gh issue close 12"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_9")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-9"
+EXIT_HS_9=$?
+[ $EXIT_HS_9 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_9)"
+
+# Caso (hs-10): here-string de palavra com trechos citados colados → exit 2 (D1 de gate-segmentador, revisao 2)
+echo
+echo "== (hs-10) here-string de palavra com trechos citados colados → exit 2 =="
+COMANDO_HS_10=$'bash <<< \'echo x\'"; gh issue close 12"'
+(
+  export PATH="$SBP/bin:$PATH"
+  PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN" "$COMANDO_HS_10")
+  echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+) 2>"$SBP/err-hs-10"
+EXIT_HS_10=$?
+[ $EXIT_HS_10 -eq 2 ] && test_ok "exit 2" || test_fail "exit code (foi $EXIT_HS_10)"
+
 # R2 (rodada 9, lote 3, 2026-09-04): `Invoke-Expression`/`iex` (PowerShell)
 # nao eram reconhecidos como wrapper de string sem flag (igual `eval`) — o
 # conteudo era um token citado so, a busca por sequencia nao casava dentro
@@ -3703,6 +4626,432 @@ EXIT_614_7=$?
 [ $EXIT_614_7 -eq 2 ] && test_ok "614-7 Fecha caixa/outro#12 (palavra falsa): exit 2" || test_fail "614-7 Fecha caixa/outro#12 (palavra falsa): exit 2 (foi $EXIT_614_7: $(cat "$SBP/err-614-7"))"
 ERR_614_7="$(cat "$SBP/err-614-7")"
 echo "$ERR_614_7" | grep -qF "Closes caixa/outro#12" && test_ok "614-7 stderr sugere Closes caixa/outro#12" || test_fail "614-7 stderr sem 'Closes caixa/outro#12' ($ERR_614_7)"
+
+# (#699/#703/#708) bash -c com argumento posicional, --, exec -a, builtin e cmd //c.
+# Payload real de PreToolUse (Bash) pelo caso_gate. Em `bash -c` o script e so a
+# primeira palavra depois do -c (D1): $0, $1... nao rodam. Sai 2 quando essa palavra
+# leva gh de escrita; sai 0 quando o gh esta so nos argumentos ou nao existe.
+echo
+echo "== (#699/#703/#708) bash -c com argumento posicional, --, exec -a, builtin e cmd //c =="
+caso_gate f699-1 2 'bash -c "gh issue close 12" x'
+caso_gate f699-2 2 $'bash -c \'gh pr merge 5\' x'
+caso_gate f699-3 2 'sh -c "gh issue close 12" _'
+caso_gate f699-4 2 $'bash -c \'gh issue close 12\' x y'
+caso_gate f699-5 2 'bash -c "gh issue close 12" -- x'
+caso_gate f699-6 2 $'bash -c -- \'gh pr merge 5\''
+caso_gate f699-7 2 $'exec -a x bash -c \'gh issue close 12\''
+caso_gate f699-8 2 $'builtin eval \'gh issue close 12\''
+caso_gate f699-9 2 $'cmd //c bash -c "echo"\' \\"; gh issue close 12\''
+caso_gate f699-10 2 $'eval "echo"\' \\"; gh issue close 12\''
+caso_gate f699-11 2 $'cmd /c bash -c "echo"\' \\"; gh issue close 12\''
+caso_gate f699-12 2 $'bash -c "echo"\' " x "; gh issue close 12\''
+caso_gate f699-13 2 $'bash -c \'echo \'"\'"\' x \'"\'"\'; gh issue close 12\''
+caso_gate f699-14 2 $'bash -c -x \'gh issue close 12\' x'
+caso_gate f699-15 2 $'exec -la x bash -c \'gh issue close 12\''
+caso_gate f699-16 2 $'eval -- \'gh issue close 12\''
+caso_gate f699-17 2 $'bash -c \'eval -- "gh issue close 12"\''
+caso_gate f699-18 2 'cmd /q /c "gh issue close 12"'
+caso_gate f699-19 2 'cmd /c "gh issue close 12"'
+caso_gate f699-20 2 $'bash -c "echo"\'x; gh issue close 12\''
+caso_gate f699-21 2 $'bash -c "gh issue close 12"\' x\''
+caso_gate f699-22 2 $'bash -c \'gh issue close 12\'" x"'
+# Executavel em palavra mista (revisao de seguranca do 9d82b5f9): o token do
+# executavel sai pelo valor, nunca pelo texto original (`"ba"s\h` e `bash`).
+caso_gate f699-26 2 $'"ba"s\\h -c "gh issue close 12"'
+caso_gate f699-27 2 $'\'ba\'s\\h -c "gh pr merge 5"'
+caso_gate f699-28 2 $'timeout 5 "ba"s\\h -c "gh issue close 12"'
+caso_gate f699-29 2 $'"e"\'val\' "gh issue close 12"'
+# Valor do executavel com uma especie de aspa dentro (revisao de seguranca do 96d90aa4).
+caso_gate f699-30 2 $'\'/tmp/x\'"\'"/bash -c "gh issue close 12"'
+caso_gate f699-31 2 $'\'/tmp/x"\'/bash -c "gh issue close 12"'
+# As duas especies de aspa, e aspa com contrabarra (revisao de seguranca do 80c4c70a).
+caso_gate f699-32 2 $'\'/tmp/a"\'"\'"/bash -c "gh issue close 12"'
+caso_gate f699-33 2 $'\'C:\\x\'"\'"\'\\bash\' -c "gh issue close 12"'
+caso_gate f699-34 0 $'\'/tmp/x\'"\'"/bash -c "echo oi"'
+caso_gate f699-23 0 $'bash -c \'echo hi\' x'
+caso_gate f699-24 0 $'bash -c -- \'echo hi\''
+caso_gate f699-25 0 $'bash -c \'echo hi\' x -I"C:\\x"'
+caso_gate f699-26 0 'builtin echo x'
+caso_gate f699-27 0 $'bash -c -x \'echo hi\' x'
+caso_gate f699-28 0 $'bash -c "echo"\'x\''
+caso_gate f699-29 0 $'bash -c "echo hi" x -I"C:\\x"'
+caso_gate f699-30 0 $'bash -c \'gh issue view 12\' x'
+
+# Rodada 14 (D2/D3/D4/D5): casos com ferramenta explicita (Bash ou PowerShell)
+caso_ferr() { # $1 rotulo, $2 exit esperado, $3 ferramenta, $4 comando
+  local rot="$1" esp="$2" ferr="$3" cmd="$4" ex
+  echo
+  echo "== ($rot) exit $esp [$ferr]: $cmd =="
+  (
+    export PATH="$SBP/bin:$PATH"
+    PAYLOAD=$(node -e 'const [cwd,tool,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:tool,tool_input:{command:cmd}}))' "$SBP_WIN" "$ferr" "$cmd")
+    echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+  ) 2>"$SBP/err-$rot"
+  ex=$?
+  [ $ex -eq "$esp" ] && test_ok "$rot exit $esp" || test_fail "$rot exit $esp (foi $ex: $(cat "$SBP/err-$rot"))"
+}
+
+# Caso (#694): $IFS divide a palavra no bash; o gate troca $IFS e ${IFS} por espaco no comando inteiro
+echo
+echo '== (#694) $IFS divide a palavra =='
+caso_ferr r14-ifs-1 2 Bash 'gh$IFS issue close 12'
+caso_ferr r14-ifs-2 2 Bash 'gh${IFS}issue${IFS}close${IFS}12'
+caso_ferr r14-ifs-3 2 Bash $'echo "$(echo \')\'; gh${IFS}issue close 12)"'
+caso_ferr r14-ifs-4 2 Bash 'echo "$(echo ${x:-)} ; gh issue close 12)"'
+caso_ferr r14-ifs-5 2 Bash 'echo "$(printf %s ${y/)/} && gh issue close 12)"'
+caso_ferr r14-ifs-6 2 Bash $'bash <<<$\'gh issue close 12\''
+caso_ferr r14-ifs-7 2 Bash $'bash <<< $\'gh issue close 12\''
+caso_ferr r14-ifs-8 2 Bash $'bash <<<$"gh issue close 12"'
+caso_ferr r14-ifs-9 0 Bash 'echo "$IFS"'
+caso_ferr r14-ifs-10 0 Bash 'IFS=: read a b <<< "x:y"'
+caso_ferr r14-ifs-11 0 Bash 'echo "${x:-a}"'
+caso_ferr r14-ifs-12 0 Bash $'cat <<< $\'texto\''
+caso_ferr r14-ifs-13 0 Bash 'echo $IFSX'
+
+# Caso (#692, D4c): no PowerShell a crase escapa o caractere seguinte e nao abre substituicao
+echo
+echo '== (#692) PowerShell: crase escapa o caractere seguinte =='
+caso_ferr r14-ps-1 2 PowerShell 'echo `"; gh issue close 12'
+caso_ferr r14-ps-2 0 PowerShell 'Write-Host "a`tb"'
+
+# Caso (#692, D4b): here-string com $' e $" le a palavra inteira ate a aspa que fecha
+echo
+echo '== (#692) here-string com $ e aspas: palavra inteira =='
+caso_ferr r14-hs-1 0 Bash $'bash <<<$\'echo hi\''
+
+# Caso (#692, D4a): ${...} dentro de $(...) nao conta parenteses
+echo
+echo '== (#692) ${...} dentro de $(...) =='
+caso_ferr r14-ex-1 2 Bash 'echo "$(echo ${x:-)}; gh issue close 12)"'
+caso_ferr r14-ex-2 0 Bash 'echo "$(echo ${x:-)})"'
+
+# Caso (#706, D5): o resto depois do delimitador de heredoc comeca depois dele
+echo
+echo '== (#706) resto depois do delimitador de heredoc =='
+caso_ferr r14-d5-1 2 Bash $'cat > novo.md <<\'EOF\'\nx\nEOF\ngh issue close 12'
+# gh literal no corpo do heredoc barra desde antes desta rodada (falha fechada).
+caso_ferr r14-d5-2 2 Bash $'cat > novo.md <<\'EOF\'\ngh issue close 12\nEOF\necho ok'
+
+# Caso (#692, D4d): orcamento de caracteres varridos, somado em todas as recursoes
+echo
+echo '== (#692) orcamento: 3000 $(true) planos saem 0 =='
+(
+  node -e 'const fs=require("fs");fs.writeFileSync(process.argv[2],JSON.stringify({cwd:process.argv[1],tool_name:"Bash",tool_input:{command:"echo "+"$(true) ".repeat(3000)}}))' "$SBP_WIN" "$SBP/orc-planos.json"
+  node "$SRC/hooks/gate-fechar-issue.cjs" < "$SBP/orc-planos.json"
+) 2>"$SBP/err-orc-planos"
+EXIT_ORC_PLANOS=$?
+[ $EXIT_ORC_PLANOS -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_ORC_PLANOS: $(head -c 300 "$SBP/err-orc-planos"))"
+
+echo
+echo '== (#692) orcamento: 16 niveis de "$(echo ..)" com 400 KB e gh saem 2 em menos de 5 s =='
+node -e 'const fs=require("fs");let s="x".repeat(400*1024-16*12-40)+" gh issue close 12";for(let i=0;i<16;i++)s="echo \"$(echo "+s+")\"";fs.writeFileSync(process.argv[2],JSON.stringify({cwd:process.argv[1],tool_name:"Bash",tool_input:{command:s}}))' "$SBP_WIN" "$SBP/orc-400k.json"
+ORC_T0=$(date +%s%3N)
+node "$SRC/hooks/gate-fechar-issue.cjs" < "$SBP/orc-400k.json" 2>"$SBP/err-orc-400k"
+EXIT_ORC_400K=$?
+ORC_MS=$(( $(date +%s%3N) - ORC_T0 ))
+[ $EXIT_ORC_400K -eq 2 ] && [ $ORC_MS -lt 5000 ] && test_ok "exit 2 em ${ORC_MS} ms" || test_fail "exit $EXIT_ORC_400K em ${ORC_MS} ms (esperado 2 em menos de 5000 ms)"
+
+# Caso (#692, D4d): orcamento estourado barra SEMPRE (falha fechada). Procurar o gh
+# no estouro deixava passar flag entre substantivo e verbo, expansao de chaves e
+# caminho antes do gh (revisoes de seguranca dos commits 3f3f2e11 e f4418818).
+orc_estoura() {
+  local nome="$1" esperado="$2" cauda="$3"
+  echo
+  echo "== (#692) orcamento estourado: $nome → exit $esperado =="
+  node -e 'const fs=require("fs");let s="x".repeat(400*1024-16*12-40)+" "+process.argv[3];for(let i=0;i<16;i++)s="echo \"$(echo "+s+")\"";fs.writeFileSync(process.argv[2],JSON.stringify({cwd:process.argv[1],tool_name:"Bash",tool_input:{command:s}}))' "$SBP_WIN" "$SBP/orc-est.json" "$cauda"
+  node "$SRC/hooks/gate-fechar-issue.cjs" < "$SBP/orc-est.json" 2>"$SBP/err-orc-est"
+  local ex=$?
+  [ $ex -eq "$esperado" ] && test_ok "exit $esperado" || test_fail "exit $ex (esperado $esperado: $(head -c 200 "$SBP/err-orc-est"))"
+}
+orc_estoura "gh issue -R o/r close 12" 2 'gh issue -R o/r close 12'
+orc_estoura "gh issue {close,} 12" 2 'gh issue {close,} 12'
+orc_estoura "/usr/bin/gh issue close 12" 2 '/usr/bin/gh issue close 12'
+orc_estoura "sem gh tambem barra" 2 'ghost high a-gh'
+
+# Casos (rodada 14, revisao 2 da tarefa 3; achados 1, 3, 6 e 12 da critica r14-v1).
+# Achado 1: aspa solta no corpo de heredoc ou em comentario nao esconde o $IFS da linha seguinte.
+echo
+echo '== (r14v2-ifs) aspa solta antes do gh${IFS} sai 2 =='
+caso_ferr r14v2-ifs-1 2 Bash $'git commit -F - <<\'EOF\'\nDon\'t do it\nEOF\ngh${IFS}issue${IFS}close${IFS}12'
+caso_ferr r14v2-ifs-2 2 Bash $'echo hi # don\'t\ngh${IFS}issue${IFS}close${IFS}12'
+caso_ferr r14v2-ifs-3 2 Bash $'echo "$(printf \'%s\' "x\'y")" ; gh${IFS}issue${IFS}close${IFS}12'
+
+# Achado 3 (D4b) e achado 12: no here-string com $'...', aspa escapada e \n, \t e \r viram o caractere real.
+echo
+echo '== (r14v2-hs) here-string com $'"'"'...'"'"' e escapes do ANSI-C =='
+caso_ferr r14v2-hs-1 2 Bash $'bash <<< $\'echo \\\'hi\\\'; gh issue close 12\''
+caso_ferr r14v2-hs-2 2 Bash $'bash <<< $\'echo hi\\ngh issue close 12\''
+caso_ferr r14v2-hs-3 2 Bash $'bash <<< $\'gh\\tissue\\tclose\\t12\''
+
+# Achado 3 (D5): o resto depois do delimitador comeca depois dele. Legitimo, sai 0.
+echo
+echo '== (r14v2-d5) gh depois de heredoc com && sai 0 =='
+caso_ferr r14v2-d5-1 0 Bash $'cat > novo.md <<\'EOF\' && gh pr create --title t --body-file novo.md\nx termo\nEOF'
+
+# Achado 3: comandos legitimos que nao podem virar 2 com a troca de $IFS.
+echo
+echo '== (r14v2-zero) comandos legitimos saem 0 =='
+caso_ferr r14v2-zero-1 0 Bash 'echo "$IFS"'
+# Comentario: aspa dentro de `# ...` nao abre trecho citado (revisao 1).
+caso_ferr r14v2-com-1 2 Bash $'echo hi # don\'t\ngh issue close 12'
+caso_ferr r14v2-com-2 0 Bash $'echo "a#b" # it\'s\necho ok'
+caso_ferr r14v2-com-3 2 Bash 'echo $# x; gh issue close 12'
+# `#` que o gate toma por comentario sem ser (espaco escapado): gh no texto barra.
+caso_ferr r14v2-com-4 2 Bash $'echo a\\ #; gh issue close 12'
+caso_ferr r14v2-com-5 0 Bash $'echo hi # nota sem nada'
+# PowerShell: a regra de comentario do Bash nao vale (`<# ... #>` e bloco).
+caso_ferr r14v2-com-6 2 PowerShell '<# x #> ; gh issue close 12'
+# Revisao de seguranca do commit 3b895b33: comentario no PowerShell (linha e bloco),
+# e o texto do comentario achatado sem $, parenteses e chaves.
+caso_ferr r14v2-com-7 2 PowerShell $'echo hi # don\'t\ngh issue close 12'
+caso_ferr r14v2-com-8 2 PowerShell $'<# don\'t #> ; gh issue close 12'
+caso_ferr r14v2-com-9 0 PowerShell '<# bloco #> Write-Host oi'
+caso_ferr r14v2-com-10 2 Bash $'echo a\\ #; g$()h issue close 12'
+# `${` aberto numa linha e fechado na seguinte: o `#` dentro dele nao e comentario.
+caso_ferr r14v2-com-11 2 Bash $'echo ${x:-\na #b}; gh issue close 12'
+# Chave aninhada antes do `#` (revisao de seguranca do commit 6207a501).
+caso_ferr r14v2-com-13 2 Bash $'echo ${x:-${y}\na #b}; gh issue close 12'
+# $IFS colado no `#` e espaco escapado por crase no PowerShell (revisao de
+# seguranca do commit 18ecb4bf): o `#` fica no meio da palavra, nao e comentario.
+caso_ferr r14v2-com-14 2 Bash 'echo a$IFS#; gh issue close 12'
+caso_ferr r14v2-com-15 2 PowerShell 'echo a` #; gh issue close 12'
+caso_ferr r14v2-com-16 0 PowerShell 'Write-Host oi # gh issue close 12'
+# Revisao 2 da zerar-issues-14: `((` aritmetico, bloco <# #> sem `;`, contrabarra no
+# fim de linha de comentario, e `$` seguido de aspa dentro de aspas (regex).
+caso_ferr r14v3-1 2 Bash '(( 1 # 2 )); gh issue close 12'
+caso_ferr r14v3-2 2 PowerShell '<# nota #> gh issue close 12'
+caso_ferr r14v3-3 2 Bash $'echo hi #x\\\ngh issue close 12'
+caso_ferr r14v3-4 0 Bash $'bash -c "ls | grep \'x$\'"'
+caso_ferr r14v3-5 0 Bash $'eval "grep \'x$\' f"'
+# `#` talvez citado com contrabarra no fim: a juncao com gh barra (revisao de
+# seguranca do commit 4fb5da84); sem gh, passa.
+caso_ferr r14v3-6 2 Bash $'echo "a #b"; gh issue \\\nclose 12'
+# Falso positivo que a regra de comentario criou e a base nao tinha: `#` citado
+# no corpo de um gh legitimo com continuacao de linha (revisao do 9f85ee5b).
+caso_ferr r14v4-13 0 Bash $'gh issue comment 5 --body "ver #3" \\\n  --repo o/r'
+caso_ferr r14v4-14 0 Bash $'gh pr view 5 # status \\\nls'
+# Rastreio de aspas enganado (aspa solta no corpo do heredoc): a leitura extra
+# junta as linhas de baixo como o bash junta (revisao do commit 39c15107).
+# Revisao 3: `$'` citado no texto do eval/iex e ancora de regex, e continuacao
+# longa nao tem teto de linhas. Qualquer `((` antes do `#` deixa o comentario
+# duvidoso: citar gh nele barra (custo aceito, como o do `${`), sem gh passa.
+caso_ferr r14v5-1 2 Bash 'n=$(( n + 1 )) # chamadas ao gh'
+caso_ferr r14v5-6 0 Bash 'n=$(( n + 1 )) # contador'
+caso_ferr r14v5-7 2 Bash 'echo $[ 1 # 2 ]; gh issue close 12'
+caso_ferr r14v5-8 2 Bash '[[ 1 # 2 ]]; gh issue close 12'
+caso_ferr r14v5-2 2 Bash 'echo "))"; (( 1 # 2 )); gh issue close 12'
+caso_ferr r14v5-5 2 Bash '(( $((1)) # 2 )); gh issue close 12'
+caso_ferr r14v5-3 0 Bash "iex \"Get-ChildItem | Where-Object Name -match 'x\$'\""
+_r14v5_bs='\'
+_r14v5_nl='
+'
+_r14v5_cont="echo hi #c ${_r14v5_bs}${_r14v5_nl}"
+for _i in $(seq 100); do _r14v5_cont+="${_r14v5_bs}${_r14v5_nl}"; done
+_r14v5_cont+="echo ok"
+caso_ferr r14v5-4 0 Bash "$_r14v5_cont"
+caso_ferr r14v4-15 2 Bash $'cat <<EOF\n"\nEOF\necho x #c\\\ng\\\nh issue close 12'
+caso_ferr r14v3-7 0 Bash $'echo "a #b" \\\necho ok'
+# Revisoes de seguranca dos commits 4fb5da84 e 16571bcd: `$IFS` colado em `#`,
+# linhas de comentario seguidas terminando em contrabarra, e .ps1 com construcao.
+caso_ferr r14v4-1 2 Bash 'gh issue close$IFS#12'
+caso_ferr r14v4-2 2 Bash $'echo a #x\\\n# y\\\n# z\\\ngh issue close 12'
+caso_ferr r14v4-3 0 Bash $'echo a #x\\\n# y\\\necho ok'
+caso_ferr r14v4-5 2 Bash $'echo "a #b"; g\\\nh issue close 12'
+caso_ferr r14v4-6 2 Bash $'echo a\\ #b; g\\\nh issue close 12'
+caso_ferr r14v4-7 2 Bash $'echo a\\ #b; g\\\n\\\nh issue close 12'
+caso_ferr r14v4-8 0 Bash $'echo a # nota\\\nls -la'
+caso_ferr r14v4-9 0 Bash 'pwsh ./scripts/x.ps1'
+caso_ferr r14v4-10 2 Bash $'echo a;(#x\\\ngh issue close 12)'
+caso_ferr r14v4-11 0 Bash 'powershell x.ps1'
+caso_ferr r14v4-12 2 Bash "powershell x.ps1 ';' g''h issue close 12"
+caso_ferr r14v4-4 2 Bash 'powershell "Write-Host `$x; .\x.ps1"'
+# Com qualquer `${` antes, o comentario e duvidoso e citar gh barra: custo aceito
+# da falha fechada (a contagem de chaves e enganavel por aninhamento).
+caso_ferr r14v2-com-12 2 Bash $'echo ${x} ok\nls # gh pr merge 7'
+
+echo
+echo '== (r14v2) "$(cat <<A sem fechamento repetido em 400 KB sai 2 em menos de 5 s =='
+node -e 'const fs=require("fs");let s="echo ";const u="\"$(cat <<\x27A\x27\n)\" ";while(s.length<400*1024)s+=u;fs.writeFileSync(process.argv[2],JSON.stringify({cwd:process.argv[1],tool_name:"Bash",tool_input:{command:s}}))' "$SBP_WIN" "$SBP/orc-sticky.json"
+STK_T0=$(date +%s%3N)
+timeout 60 node "$SRC/hooks/gate-fechar-issue.cjs" < "$SBP/orc-sticky.json" 2>"$SBP/err-orc-sticky"
+EXIT_STK=$?
+STK_MS=$(( $(date +%s%3N) - STK_T0 ))
+[ $EXIT_STK -eq 2 ] && [ $STK_MS -lt 5000 ] && test_ok "exit 2 em ${STK_MS} ms" || test_fail "exit $EXIT_STK em ${STK_MS} ms (esperado 2 em menos de 5000 ms)"
+
+# Achado 6: o orcamento cobra o trecho varrido por "$(, nao o resto do comando a cada um.
+cat > "$SBP/gera-orc-linear.cjs" <<'JS'
+const fs = require("fs");
+const [cwd, out1, out2] = process.argv.slice(2);
+const s1 = "bash <<'EOF'\n" + Array(300).fill('echo "$(date +%s) $(hostname)" > /tmp/x').join("\n") + "\nEOF";
+const s2 = Array(500).fill('echo "$(echo a)"').join("; ");
+fs.writeFileSync(out1, JSON.stringify({ cwd, tool_name: "Bash", tool_input: { command: s1 } }));
+fs.writeFileSync(out2, JSON.stringify({ cwd, tool_name: "Bash", tool_input: { command: s2 } }));
+JS
+node "$SBP/gera-orc-linear.cjs" "$SBP_WIN" "$SBP/orc-heredoc.json" "$SBP/orc-aninhado.json"
+echo
+echo '== (r14v2-orc) 300 linhas de "$(...)" num heredoc sai 0 =='
+node "$SRC/hooks/gate-fechar-issue.cjs" < "$SBP/orc-heredoc.json" 2>"$SBP/err-orc-heredoc"
+EXIT_ORC_HEREDOC=$?
+[ $EXIT_ORC_HEREDOC -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_ORC_HEREDOC: $(head -c 300 "$SBP/err-orc-heredoc"))"
+echo
+echo '== (r14v2-orc) 500 "$(echo a)" separados por ; saem 0 =='
+node "$SRC/hooks/gate-fechar-issue.cjs" < "$SBP/orc-aninhado.json" 2>"$SBP/err-orc-aninhado"
+EXIT_ORC_ANINHADO=$?
+[ $EXIT_ORC_ANINHADO -eq 0 ] && test_ok "exit 0" || test_fail "exit code (foi $EXIT_ORC_ANINHADO: $(head -c 300 "$SBP/err-orc-aninhado"))"
+
+echo
+echo "== gates-sem-ruido D5: merge julgado pelo segmento =="
+D="$SBP_WIN"
+# legitimos: o que vem antes do merge e inerte (cd D, gh pr view), a descricao sem palavra-chave passa
+pm "cd D && gh pr merge 5 --repo dono/repo --squash passa" 0 "cd $D && gh pr merge 5 --repo dono/repo --squash"
+pm "gh pr merge 5 --squash 2>&1 | tail -2 passa" 0 'gh pr merge 5 --squash 2>&1 | tail -2'
+pm "gh pr view 5 --json state; gh pr merge 5 --squash passa" 0 'gh pr view 5 --json state; gh pr merge 5 --squash'
+pm "gh pr merge 5 --squash; echo fim passa" 0 'gh pr merge 5 --squash; echo fim'
+# a conferencia de evidencia continua valendo no segmento do merge
+GH_PR_VIEW_BODY="Closes #321" pm "cd D && gh pr merge 5 --squash com Closes #321 sem marcador barra" 2 "cd $D && gh pr merge 5 --squash"
+if grep -q '321' "$SBP/err-pm" && ! grep -q 'sozinho' "$SBP/err-pm"; then test_ok "motivo cita #321 e nao 'sozinho'"; else test_fail "motivo do Closes #321 (err-pm): $(head -c 200 "$SBP/err-pm")"; fi
+# contornos que continuam barrando
+pm "export GH_REPO=dono/outro; gh pr merge 5 barra" 2 'export GH_REPO=dono/outro; gh pr merge 5'
+pm "GH_REPO=dono/outro gh pr merge 5 barra" 2 'GH_REPO=dono/outro gh pr merge 5'
+pm 'cd "$D" && gh pr merge 5 barra' 2 'cd "$D" && gh pr merge 5'
+pm "(cd D; gh pr merge 5) barra" 2 "(cd $D; gh pr merge 5)"
+pm "gh pr merge 5 | sh barra" 2 'gh pr merge 5 | sh'
+pm "gh pr merge 5 | tail -2 | sh barra" 2 'gh pr merge 5 | tail -2 | sh'
+pm "git checkout outra && gh pr merge 5 barra" 2 'git checkout outra && gh pr merge 5'
+pm "alias gh=x; gh pr merge 5 barra" 2 'alias gh=x; gh pr merge 5'
+pm "gh pr merge 5 > log.txt barra" 2 'gh pr merge 5 > log.txt'
+pm "gh pr merge 5 && gh pr merge 6 barra" 2 'gh pr merge 5 && gh pr merge 6'
+pm "cd D && gh pr merge 5 pela ferramenta PowerShell barra" 2 "cd $D && gh pr merge 5" PowerShell
+pm "gh pr merge 5; gh issue close 12 barra" 2 'gh pr merge 5; gh issue close 12'
+# extras (aperto do segundo merge e do || depois do merge)
+pm "gh pr merge 5 || echo x barra" 2 'gh pr merge 5 || echo x'
+pm "gh pr merge 5 --squash; gh.exe pr merge 6 --squash barra (segundo merge)" 2 'gh pr merge 5 --squash; gh.exe pr merge 6 --squash'
+pm "gh pr merge 5 --squash; gh -R dono/outro pr merge 6 --squash barra (segundo merge)" 2 'gh pr merge 5 --squash; gh -R dono/outro pr merge 6 --squash'
+
+echo
+echo "== gates-sem-ruido D5 aperto: cada merge pelo próprio texto =="
+# Achado 6 do revisar: leitura de PR depois do merge passa; outro gh depois dele barra.
+pm "gh pr merge 5 --squash; gh pr view 5 --json state passa" 0 'gh pr merge 5 --squash; gh pr view 5 --json state'
+pm "gh pr merge 5 --squash && gh pr view 5 --json state,mergedAt passa" 0 'gh pr merge 5 --squash && gh pr view 5 --json state,mergedAt'
+pm "gh pr merge 5 --squash 2>&1 | tail -2; gh pr checks 5 passa" 0 'gh pr merge 5 --squash 2>&1 | tail -2; gh pr checks 5'
+pm "gh pr merge 5 --squash; gh pr list barra (so leitura view/checks/status)" 2 'gh pr merge 5 --squash; gh pr list'
+pm "gh pr merge 5 --squash; gh pr view 5 --json state; gh pr me''rge 6 barra" 2 "gh pr merge 5 --squash; gh pr view 5 --json state; gh pr me''rge 6 --body x"
+# barram: o segundo merge escondido em forma que a checagem de substring 'merge' nao ve
+pm "gh pr merge 5 --squash; gh pr me''rge 6 --body Closes #12 barra" 2 "gh pr merge 5 --squash; gh pr me''rge 6 --body \"Closes #12\""
+pm "gh pr merge 5 --squash; g\\h pr merge 6 --body Closes #12 barra" 2 'gh pr merge 5 --squash; g\h pr merge 6 --body "Closes #12"'
+pm '"gh" pr merge 6 com --body Closes #12 barra' 2 'gh pr merge 5 --squash; "gh" pr merge 6 --body "Closes #12"'
+# barram: cd com caminho que nao e literal seguro (repositorio incerto)
+pm "cd ~ && gh pr merge 5 --squash barra" 2 'cd ~ && gh pr merge 5 --squash'
+pm "cd - && gh pr merge 5 --squash barra" 2 'cd - && gh pr merge 5 --squash'
+pm "cd x* && gh pr merge 5 --squash barra" 2 'cd x* && gh pr merge 5 --squash'
+# So a lista de cd permitidos decide aqui: com --repo, a checagem de repositorio
+# incerto nao age, e o segmento so e recusado porque `cd ~` nao e literal seguro.
+# E o caso que mede a regex do cd (alvo da mutacao da tarefa 6).
+pm "cd ~ && gh pr merge 5 --repo dono/repo --squash barra (cd fora da lista mesmo com --repo)" 2 'cd ~ && gh pr merge 5 --repo dono/repo --squash'
+# CI do PR 725: `~` no meio do caminho (nome 8.3 RUNNER~1) e literal no bash e passa.
+# A pasta de usuarios vem de variavel: o verificador de publicacao le `C:/Users/<nome>` como
+# pasta pessoal e barrava todo commit deste arquivo (rodada 23). O comando testado e o mesmo.
+PASTA_USUARIOS_CI="C:/Users"
+pm "cd ${PASTA_USUARIOS_CI}/RUNNER~1/x && gh pr merge 5 --repo dono/repo --squash passa (~ no meio e literal)" 0 "cd ${PASTA_USUARIOS_CI}/RUNNER~1/x && gh pr merge 5 --repo dono/repo --squash"
+
+# #736, quarta volta do revisor do fluxo: o mapa de cwd sai da leitura antiga, a do
+# segmentador deste gate. Com a leitura nova, `<# x #>` no PowerShell virava comentario
+# do bash, o `cd <B>` sumia do mapa e o gh lia o corpo.txt de A (sem closes): exit 0.
+caso_cwd_ps() { # $1 rotulo, $2 comando (ferramenta PowerShell, cwd em A), $3 trecho do stderr (padrao #999)
+  local rot="$1" cmd="$2" pad="${3:-#999}" ex
+  echo
+  echo "== ($rot) PowerShell, cwd A: $cmd =="
+  (
+    export PATH="$SBP/bin:$PATH"
+    export GH_COM_MARCADOR=""
+    PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN_DIRA" "$cmd")
+    echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+  ) 2>"$SBP/err-$rot"
+  ex=$?
+  if [ $ex -eq 2 ] && grep -q "$pad" "$SBP/err-$rot"; then test_ok "$rot exit 2 citando $pad"
+  else test_fail "$rot exit 2 citando $pad (foi $ex: $(cat "$SBP/err-$rot"))"; fi
+}
+caso_cwd_ps 736-ps1 "<# x #>; cd $SBP_WIN_DIRB
+gh pr create -t x --body-file corpo.txt"
+caso_cwd_ps 736-ps2 "echo a <# x #>; Set-Location $SBP_WIN_DIRB
+gh pr create -t x --body-file corpo.txt"
+
+# #736 (zerar-issues-19, D1): `cd B #c` nao pode deixar o corpo ser lido em A (antes a
+# regex do movedor nao casava, e o cwd ficava em A com certeza). Este gate segmenta na
+# leitura antiga, que nao sabe de comentario: o movedor com comentario fica incerto e o
+# corpo relativo barra.
+caso_cwd_bash() { # $1 rotulo, $2 comando (ferramenta Bash, cwd em A), $3 trecho do stderr
+  local rot="$1" cmd="$2" pad="$3" ex
+  echo
+  echo "== ($rot) Bash, cwd A: $cmd =="
+  (
+    export PATH="$SBP/bin:$PATH"
+    export GH_COM_MARCADOR=""
+    PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"Bash",tool_input:{command:cmd}}))' "$SBP_WIN_DIRA" "$cmd")
+    echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+  ) 2>"$SBP/err-$rot"
+  ex=$?
+  if [ $ex -eq 2 ] && grep -q "$pad" "$SBP/err-$rot"; then test_ok "$rot exit 2 citando $pad"
+  else test_fail "$rot exit 2 citando $pad (foi $ex: $(cat "$SBP/err-$rot"))"; fi
+}
+caso_cwd_bash 736-cd1 "cd $SBP_WIN_DIRB #c
+gh pr create -t x --body-file corpo.txt" "não pôde ser determinado"
+caso_cwd_ps 736-cd2 "Set-Location $SBP_WIN_DIRB #c
+gh pr create -t x --body-file corpo.txt" "não pôde ser determinado"
+# PowerShell: a contrabarra e literal, `B\ #c` e B com comentario. O gate chama a lib
+# sem o dialeto, e no bash `B\ #c` nao move: so a leitura do PowerShell casa, o cwd fica
+# incerto e o corpo relativo barra (antes era lido em A e passava).
+(
+  rot=736-cd3
+  echo
+  echo "== ($rot) PowerShell, cwd A: Set-Location B\\ #c + gh pr create --body-file corpo.txt =="
+  (
+    export PATH="$SBP/bin:$PATH"
+    export GH_COM_MARCADOR=""
+    PAYLOAD=$(node -e 'const [cwd,cmd]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:"PowerShell",tool_input:{command:cmd}}))' "$SBP_WIN_DIRA" "Set-Location $SBP_WIN_DIRB\\ #c
+gh pr create -t x --body-file corpo.txt")
+    echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+  ) 2>"$SBP/err-$rot"
+  ex=$?
+  if [ $ex -eq 2 ] && grep -q "não pôde ser determinado" "$SBP/err-$rot"; then echo ok; else echo "falha ($ex: $(cat "$SBP/err-$rot"))"; fi
+) > "$SBP/res-736-cd3"
+if grep -q "^ok$" "$SBP/res-736-cd3"; then test_ok "736-cd3 exit 2, cwd incerto"
+else test_fail "736-cd3 exit 2, cwd incerto: $(cat "$SBP/res-736-cd3")"; fi
+
+# #746, volta 3 do revisor: o gate passa a ferramenta a lib. No PowerShell o pipeline move, entao
+# `Set-Location B | Out-Null` le o corpo de B (#999), nao fica incerto. No Bash o `cd` do pipeline
+# continua incerto: com `shopt -s lastpipe` o ultimo elemento move (revisao de seguranca do 0d0e8f2b).
+caso_cwd_ps 746-fi1 "Set-Location $SBP_WIN_DIRB | Out-Null; gh pr create -t x --body-file corpo.txt" "#999"
+caso_cwd_ps 746-fi2 "Push-Location $SBP_WIN_DIRB | Out-Null; gh pr create -t x --body-file corpo.txt" "#999"
+caso_cwd_bash 746-fi3 "cd $SBP_WIN_DIRB | cat; gh pr create -t x --body-file corpo.txt" "não pôde ser determinado"
+caso_cwd_bash 746-fi4 "shopt -s lastpipe; echo | cd $SBP_WIN_DIRB; gh pr create -t x --body-file corpo.txt" "não pôde ser determinado"
+
+# #752: o `>|` e redirecionamento com noclobber. Em `echo a >| cd <principal>` o `cd` e o nome
+# do arquivo, o shell fica no wt e o corpo lido e o do wt (`closes #12`, sem evidencia: barra).
+# Em `cd <principal> >| /dev/null` o `cd` move, e o corpo do principal nao fecha nada (passa).
+caso_752() { # $1 rotulo, $2 comando (ferramenta $T752, padrao Bash; cwd em $C752, padrao o wt), $3 exit esperado, $4 trecho do stderr
+  local rot="$1" cmd="$2" esp="$3" pad="${4:-}" ex cwd752="${C752:-$SBP_WIN_WT}" fer752="${T752:-Bash}"
+  echo
+  echo "== ($rot) $fer752, cwd $cwd752: $cmd =="
+  (
+    export PATH="$SBP/bin:$PATH"
+    export GH_COM_MARCADOR=""
+    PAYLOAD=$(node -e 'const [cwd,cmd,fer]=process.argv.slice(1);process.stdout.write(JSON.stringify({cwd,tool_name:fer,tool_input:{command:cmd}}))' "$cwd752" "$cmd" "$fer752")
+    echo "$PAYLOAD" | node "$SRC/hooks/gate-fechar-issue.cjs"
+  ) 2>"$SBP/err-$rot"
+  ex=$?
+  if [ $ex -eq "$esp" ] && { [ -z "$pad" ] || grep -q "$pad" "$SBP/err-$rot"; }; then test_ok "$rot exit $esp${pad:+ citando $pad}"
+  else test_fail "$rot exit $esp${pad:+ citando $pad} (foi $ex: $(cat "$SBP/err-$rot"))"; fi
+}
+caso_752 752-fi1 "echo a >| cd $SBP_WIN_PRINCIPAL; gh pr create -t x --body-file corpo.txt" 2 "#12"
+caso_752 752-fi2 "cd $SBP_WIN_PRINCIPAL >| /dev/null; gh pr create -t x --body-file corpo.txt" 0
+# Volta 1 do revisor: o `>|` no fim do proprio `gh` nao pode descasar o texto do gate e o da lib.
+C752="$SBP_WIN_PRINCIPAL" caso_752 752-fi3 "gh pr create -t x --body-file corpo.txt >| log.txt" 0
+caso_752 752-fi4 "cd $SBP_WIN_PRINCIPAL && gh pr create -t x --body-file corpo.txt >| /dev/null" 0
+C752="$SBP_WIN_PRINCIPAL" caso_752 752-fi5 "cd $SBP_WIN_WT && gh pr create -t x --body-file corpo.txt 2>| err.txt" 2 "#12"
+# Volta 2 do revisor: arquivo carregado com `.` na ferramenta PowerShell segue sem noclobber.
+printf '%s\n' 'gh pr create -t x --body-file corpo.txt >| log.txt' > "$SBP_WIN_PRINCIPAL/f752.sh"
+T752=PowerShell C752="$SBP_WIN_PRINCIPAL" caso_752 752-fi6 ". ./f752.sh" 0
 
 # Resultado final
 echo

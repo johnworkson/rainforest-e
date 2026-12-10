@@ -73,7 +73,10 @@
  *   6  bateria colapsou                  — zero asserção sobreviveu à mutação (ou
  *                                          ela parou de imprimir o próprio placar):
  *                                          o mecanismo de teste morreu antes de
- *                                          exercitar qualquer comportamento
+ *                                          exercitar qualquer comportamento; ou a
+ *                                          mutação quebrou a sintaxe do fonte
+ *                                          (`node --check` / `bash -n`), e a
+ *                                          bateria nem rodou
  *   1  erro de uso, ou bateria sem veredito (estouro de tempo / sinal) pós-mutação,
  *      ou (com `--no-lugar`) restauração que não confere, ou arquivo editado durante
  *      a bateria pós-mutação (não é sobrescrito; os bytes originais ficam no backup)
@@ -99,6 +102,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { caminhoExecutavel } = require(path.join(__dirname, '..', 'hooks', 'lib', 'resolver-executavel.cjs'));
+const { acharGitAcima } = require(path.join(__dirname, '..', 'hooks', 'lib', 'caminho-real.cjs'));
 
 const TIMEOUT_PADRAO = 300000; // 5 min
 const LIMITE_ORFAO_MS = 24 * 60 * 60 * 1000; // 24h (tarefa 6, Issue #294.2)
@@ -374,13 +378,6 @@ function restaurarOrfaos(alvoReal) {
 // Guarda-corpo antes de qualquer bateria no lugar: o alvo precisa estar limpo no
 // git (para `git checkout -- <arquivo>` sempre desfazer), e nenhuma outra execução
 // pode estar com o mesmo arquivo mutado.
-function temGitAcima(dir) {
-  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, '.git'))) return true;
-    if (path.dirname(d) === d) return false;
-  }
-}
-
 function conferirNoLugar(raizExecucao, alvo) {
   const git = (args) => spawnSync(caminhoExecutavel('git'), args, { cwd: raizExecucao, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, LC_ALL: 'C', LANGUAGE: 'C' } });
   const dentro = git(['rev-parse', '--is-inside-work-tree']);
@@ -388,7 +385,7 @@ function conferirNoLugar(raizExecucao, alvo) {
   // Git que falha por outro motivo, ou que não reconhece um `.git` que existe
   // (`.git/HEAD` corrompido), não sabe dizer se o alvo está limpo.
   const naoERepo = !dentro.error && dentro.status !== 0
-    && /not a git repository/i.test(dentro.stderr || '') && !temGitAcima(raizExecucao);
+    && /not a git repository/i.test(dentro.stderr || '') && !acharGitAcima(raizExecucao);
   if (!naoERepo && (dentro.error || dentro.status !== 0)) {
     const porque = dentro.error ? dentro.error.message : (dentro.stderr || '').trim() || `exit ${dentro.status}`;
     console.error(`RECUSADO: git rev-parse falhou — ${porque}.`);
@@ -920,6 +917,43 @@ function recusaColapso(placarBase, placarRodada, rodada) {
   process.exit(6);
 }
 
+/**
+ * O fonte carrega? Confere a sintaxe sem executar (design 2026-11-08-catraca-colapso).
+ * Devolve null quando não há conferência (extensão fora, ferramenta ausente ou que
+ * não executa), `{ ok: true }` ou `{ ok: false, erro }`, com `erro` = a primeira
+ * linha que começa com `<Algo>Error` (a do node), senão a primeira que fala de erro (o `bash -n`), senão a
+ * primeira não vazia (a primeira do `node --check` é o caminho, que pode conter "error").
+ */
+function conferirSintaxe(arquivo) {
+  const ext = path.extname(arquivo).toLowerCase();
+  let r;
+  if (['.js', '.cjs', '.mjs'].includes(ext)) {
+    r = spawnSync(process.execPath, ['--check', arquivo], { encoding: 'utf8', timeout: 30000 });
+  } else if (['.sh', '.bash'].includes(ext)) {
+    const bash = caminhoExecutavel('bash');
+    if (!bash || /\\(system32|windowsapps)\\/i.test(bash)) return null;
+    r = spawnSync(bash, ['-n', arquivo], { encoding: 'utf8', timeout: 30000 });
+  } else {
+    return null;
+  }
+  if (r.error || r.status === null) return null;
+  if (r.status === 0) return { ok: true };
+  const linhas = `${r.stderr || ''}${r.stdout || ''}`.split(/\r?\n/).map((l) => l.trim());
+  const erro = linhas.find((l) => /^\w*Error\b/.test(l))
+    || linhas.find((l) => /error/i.test(l))
+    || linhas.find((l) => l)
+    || `exit ${r.status}`;
+  return { ok: false, erro };
+}
+
+/** RECUSADO pela sintaxe quebrada do fonte mutado: sai 6 sem rodar a bateria. */
+function recusaSintaxe(rel, erro) {
+  console.error(`RECUSADO: a mutação quebrou a sintaxe de ${rel} — a bateria não rodou.`);
+  console.error(`  ${erro}`);
+  console.error('  A mutação tem de manter o fonte carregável: refine o --para (ou o --de).');
+  process.exit(6);
+}
+
 // Topo do repositório git que contém `dir` (`git rev-parse --show-toplevel` com
 // cwd em `dir`), ou `null` quando `dir` não está em repositório git.
 function toplevelDe(dir) {
@@ -1188,6 +1222,8 @@ function main() {
   console.log(`casou   : ${ocorrencias} ocorrência — inversão aplicável`);
   console.log('');
 
+  const sintaxeOriginal = conferirSintaxe(alvo);
+
   // ======================================================== Fase 3: mutação
   // A limpeza da cópia temporária já está armada desde a criação de
   // `raizExecucao` — cobre este caminho de erro sem precisar rearmar.
@@ -1216,6 +1252,10 @@ function main() {
     limpar();
     process.exit(1);
   }
+
+  // Só recusa quando o original carregava e o mutado não (D2).
+  const sintaxeMutado = sintaxeOriginal && sintaxeOriginal.ok ? conferirSintaxe(alvo) : null;
+  if (sintaxeMutado && !sintaxeMutado.ok) recusaSintaxe(rel, sintaxeMutado.erro);
 
   // ============================================ Fase 4: bateria pós-mutação
   if (noLugar) {

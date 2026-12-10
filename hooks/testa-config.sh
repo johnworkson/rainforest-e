@@ -375,11 +375,15 @@ chave16() { # config_projeto_json, chave
     process.stdout.write(JSON.stringify(r.valores[chave]) + " " + r.origem[chave]);
   ' "$SRC_WIN" "$PROJ" "$2" 2>&1
 }
-igual "(e) idioma padrao null" "null padrao" "$(chave16 '{}' idioma)"
+igual "(e) contexto-alto-tokens padrao 310 mil" "310000 padrao" "$(chave16 '{}' contexto-alto-tokens)"
+igual "(e) contexto-alto-tokens do projeto vale" "100000 projeto" "$(chave16 '{"contexto-alto-tokens":100000}' contexto-alto-tokens)"
+igual "(e) contexto-alto-tokens zero vale" "0 projeto" "$(chave16 '{"contexto-alto-tokens":0}' contexto-alto-tokens)"
+igual "(e) contexto-alto-tokens invalido cai no padrao" "310000 padrao" "$(chave16 '{"contexto-alto-tokens":"muito"}' contexto-alto-tokens)"
+igual "(e) idioma padrao portugues (D8)" '"português do Brasil" padrao' "$(chave16 '{}' idioma)"
 igual "(e) idioma do projeto vale" '"português do Brasil" projeto' "$(chave16 '{"idioma":"português do Brasil"}' idioma)"
 LONGO="$(node -e 'process.stdout.write(JSON.stringify({idioma:"x".repeat(61)}))')"
-igual "(e) idioma com 61 caracteres cai no padrao" "null padrao" "$(chave16 "$LONGO" idioma)"
-igual "(e) idioma vazio cai no padrao" "null padrao" "$(chave16 '{"idioma":""}' idioma)"
+igual "(e) idioma com 61 caracteres cai no padrao" '"português do Brasil" padrao' "$(chave16 "$LONGO" idioma)"
+igual "(e) idioma vazio cai no padrao" '"português do Brasil" padrao' "$(chave16 '{"idioma":""}' idioma)"
 igual "(e) aviso-fluxo padrao true" "true padrao" "$(chave16 '{}' aviso-fluxo)"
 igual "(e) aviso-fluxo desligado no projeto" "false projeto" "$(chave16 '{"aviso-fluxo":false}' aviso-fluxo)"
 igual "(e) subagente-sem-instalar padrao true" "true padrao" "$(chave16 '{}' subagente-sem-instalar)"

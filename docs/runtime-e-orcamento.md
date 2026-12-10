@@ -79,15 +79,15 @@ consequências disso, as duas de 2026-08-12:
 
 ## Memória pelo assunto: o que é injetado e quanto
 
-Além do bloco de abertura (`## Memória (corpus residentes)`, que não mudou), dois
+Além do bloco de abertura (`## Memória (corpus residentes)`, só do projeto atual e ranqueado pela utilidade desde a 2.22.0), dois
 hooks injetam memória durante a sessão, sob o cabeçalho `## Memória do assunto`:
 
 | Canal | Hook (`hooks/hooks.json`) | Evento | Como entrega |
 |---|---|---|---|
 | Pedido | `memoria-assunto-prompt.cjs` | `UserPromptSubmit` | `additionalContext` |
-| Subagente | `memoria-assunto-agente.cjs` | `PreToolUse`, matcher `Agent` | `updatedInput`: o bloco vai ao fim do `prompt` do briefing, sem `permissionDecision` |
+| Subagente | `memoria-assunto-agente.cjs` | `PreToolUse`, matcher `Agent` | `updatedInput`: o bloco vai ao fim do `prompt` do briefing, sem `permissionDecision`. A consulta é o briefing sem números puros, sem hashes, sem tokens de 1 caractere e sem as palavras de instrução (`rode`, `cole`, `severidade`…). Com o banco presente, todo briefing que não é cego ganha também a linha `Memória de outro assunto: node "<plugin>/scripts/memoria.cjs" buscar --texto "<termos>"`, mesmo sem memória a injetar. Briefing com a linha `Contexto: cego` sozinha não recebe bloco nem essa linha (D11 do design `2026-11-07-leitores-cegos`; D3 do design `2026-12-04-memoria-assunto-acerto`) |
 
-- **Teto:** 3 memórias por pedido ou briefing, bloco de no máximo **1.500 bytes**
+- **Teto:** 2 memórias por pedido ou briefing (`MAX_ASSUNTO` em `hooks/lib/memoria-assunto.cjs`; era 3 até a 2.23.2), bloco de no máximo **1.500 bytes**
   (`TETO_BYTES` em `hooks/lib/memoria-assunto.cjs`) — por volta de 480 tokens no
   pior caso, pelo fator 3,11 byte/token indicativo desta página. Só entra
   candidata com bm25 ≤ -10 numa consulta pelos 30 termos mais raros do texto, sem termos presentes em mais de 2% das memórias vivas (`LIMIAR_BM25` e `TETO_DF_FRACAO`; calibração em
@@ -100,9 +100,11 @@ hooks injetam memória durante a sessão, sob o cabeçalho `## Memória do assun
 - **Falha calada:** banco ausente ou travado e qualquer erro saem com exit 0 e sem injeção;
   o teto de cada hook no `hooks.json` é de 5 s.
 - **Régua D7:** a medição de 2026-10-08 tem base de **27%** de sessões com memória
-  útil e **171** de 255 sessões com perda. O canal fica se, 14 dias depois de a
-  versão estar viva, houver **≥ 40%** de sessões com memória útil e perdas
-  **≤ 1/3**; senão sai. Leitura: `node scripts/memoria.cjs utilidade --relatorio`
+  útil e **171** de 255 sessões com perda. Desde a 2.23.2, o canal do assunto (pedido e
+  subagente) fica se, 14 dias depois de a versão estar viva, a fração de sessões
+  com memória útil dele for **≥ a da abertura** na mesma janela; senão sai. A conta
+  é por canal, com mínimo de 30 sessões em cada lado (abaixo disso, `sem dado
+  suficiente`), e as perdas não decidem a régua. Leitura: `node scripts/memoria.cjs utilidade --relatorio`
   (por canal, buscas ativas e a linha `régua D7`). A pontuação feita antes da
   1.54.0 carrega as regras antigas; para refazer a janela, rode antes do
   relatório `node scripts/memoria.cjs utilidade --repontuar --desde 2026-10-08`
@@ -122,7 +124,7 @@ O `GLOSSARIO.md` da raiz do repositório entra em dois canais, sob o cabeçalho 
 | Canal | Hook (`hooks/hooks.json`) | Evento | Como entrega |
 |---|---|---|---|
 | Pedido | `memoria-assunto-prompt.cjs` | `UserPromptSubmit` | `additionalContext` |
-| Subagente | `memoria-assunto-agente.cjs` | `PreToolUse`, matcher `Task\|Agent` (`hooks/hooks.json:122`) | `updatedInput`: o bloco do glossário vai ao fim do `prompt` do briefing, antes do bloco de memória |
+| Subagente | `memoria-assunto-agente.cjs` | `PreToolUse`, matcher `Task\|Agent` (`hooks/hooks.json:122`) | `updatedInput`: o bloco do glossário vai ao fim do `prompt` do briefing, antes do bloco de memória. Briefing com a linha `Contexto: cego` sozinha não recebe nenhum dos dois |
 
 - **Teto:** 3 verbetes (`VERBETES_MAX = 3`, `hooks/lib/glossario.cjs:25`) e 1.800 B no bloco inteiro (`TETO_BYTES_GLOSSARIO = 1800`, `:26`). Cada linha de verbete tem no máximo 900 B (`BYTES_MAX_VERBETE = 900`, `:27`); linha maior não entra (`:244`), e se o bloco passar de 1.800 B a última linha sai (`:250-251`).
 - **Casamento:** só entra verbete cujo termo casa com o texto do pedido ou do briefing (`casarVerbetes`, `memoria-assunto-prompt.cjs:83` e `memoria-assunto-agente.cjs:24`).

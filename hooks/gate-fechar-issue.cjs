@@ -37,10 +37,12 @@ const { caminhoExecutavel, executar } = require("./lib/resolver-executavel.cjs")
 const {
   tokensComAspas, posicaoDeComando, textoAPartir, WRAPPERS_QUE_REPASSAM,
   WRAPPERS_DE_COMANDO, desempacotarWrapperDeString, OPERADORES_DE_DOIS,
-  colapsaContinuacaoDeLinhaNoTopo, semContrabarra,
+  colapsaContinuacaoDeLinhaNoTopo, semContrabarra, reduzEscapeAspasDuplas, contemConstrucaoIlegivel,
 } = require("./lib/tokens-comando.cjs");
-const { cwdPorSegmento, normalizarMsys } = require("./lib/cwd-efetivo.cjs");
-const { corpoDeHeredoc, linhaDoHeredocTemInterpretador, fimDaLinhaLogica } = require("./lib/heredoc.cjs");
+const { cwdPorSegmento: cwdPorSegmentoDaLib, normalizarMsys, comLeituraAntiga, pipeDeNoclobber } = require("./lib/cwd-efetivo.cjs");
+// #736: o mapa de cwd sai da leitura antiga, a mesma do `segmentosParaGate` deste gate.
+const cwdPorSegmento = (...a) => comLeituraAntiga(() => cwdPorSegmentoDaLib(...a));
+const { corpoDeHeredoc, linhaDoHeredocTemInterpretador, fimDaLinhaLogica, restoDepoisDoHeredoc } = require("./lib/heredoc.cjs");
 
 /**
  * Normaliza o nome de um executável: remove caminho, extensão e aspas.
@@ -119,6 +121,18 @@ function indiceSequencia(tokens, padrao) {
 // gate não pode ser pior que ela.
 const TEXTOS_DE_HEREDOC = [];
 
+// Fim de toda recusa do corpo do PR: a única saída que passa em todos os casos.
+// Os comandos de exemplo saem de `join`: linha do fonte com o subcomando de
+// escrita do gh por extenso faz o gate-subagente-sem-gh barrar subagente que
+// roda este gate, que é como ele se mede (revisão 3).
+const EXEMPLO_PR_CREATE = ["gh pr", "create"].join(" ");
+const EXEMPLO_PR_EDIT = ["gh pr", "edit"].join(" ");
+const RECEITA_CORPO_PR =
+  `Receita que passa:\n` +
+  `  1. Grave o corpo antes, com a ferramenta de escrita (Write), num caminho absoluto literal do Windows, por exemplo o scratchpad da sessão;\n` +
+  `  2. num comando que só tem o gh: ${EXEMPLO_PR_CREATE} --title "<título>" --body-file "<caminho literal>" (ou ${EXEMPLO_PR_EDIT} <n> --body-file "<caminho literal>").\n` +
+  `Comando barrado não roda nenhuma parte: o arquivo que ele criaria não existe.\n`;
+
 // #407: o comando inteiro desta chamada. O `--body-file` é lido no PreToolUse,
 // ANTES de o comando rodar — quando a mesma linha cria o arquivo por heredoc
 // (`cat > corpo.md <<'EOF' ... EOF` e depois `gh pr create --body-file
@@ -174,12 +188,160 @@ function corpoDeHeredocQueCria(comando, caminho, cwdSegmento) {
  * objetivo é só garantir que um `gh ...` escondido lá dentro apareça como
  * segmento verificável; não precisa entender a sintaxe do subshell/grupo.
  */
+// Caractere em `i` escapado: numero impar de contrabarras logo antes (D5 de
+// docs/rainforest/design/gate-crase.md).
+function escapadaPorContrabarra(s, i) {
+  let n = 0;
+  for (let k = i - 1; k >= 0 && s[k] === "\\"; k -= 1) n += 1;
+  return n % 2 === 1;
+}
+
+// `$'` so abre ANSI-C quando a sequencia de `$` colada na aspa e impar: `$$'a\'` e o PID
+// seguido de aspa simples, onde a contrabarra e literal (revisao 4 de gate-segmentador).
+function abreAnsiC(s, i) {
+  let n = 0;
+  let k = i - 1;
+  for (; k >= 0 && s[k] === "$"; k -= 1) n += 1;
+  if (n > 0 && escapadaPorContrabarra(s, k + 1)) n -= 1;
+  return n % 2 !== 0;
+}
+
+// Orcamento de caracteres varridos pelo segmentosParaGate por evento, somados em
+// todas as recursoes (D4d da rodada 14; antes era um teto de chamadas, D7 de
+// docs/rainforest/design/gate-crase.md). A recursao em crase e em $(...) percorre
+// o texto de dentro mais de uma vez; aninhamento fundo cresceria sem limite e
+// estouraria o tempo do hook. Conta caracteres, nao relogio: a mesma entrada
+// estoura sempre no mesmo ponto. Estourado, barra SEMPRE (falha fechada): duas
+// revisoes de seguranca seguidas acharam um gh que a procura do estouro nao via
+// (`gh issue -R o/r close`, `gh issue {close,}`, `/usr/bin/gh`), e o custo de barrar
+// e so o comando que pede mais de 2 milhoes de caracteres varridos.
+const ORCAMENTO_VARREDURA = 2000000;
+let caracteresVarridos = 0;
+function gastarVarredura(n) {
+  caracteresVarridos += n;
+  if (caracteresVarridos <= ORCAMENTO_VARREDURA) return;
+  bloqueia(
+    "BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n" +
+    "Razão: o comando é grande ou aninhado demais (crase ou $(...)) para o gate ler com segurança.\n\n" +
+    "Divida o comando, ou rode o 'gh' direto, sem aninhar.\n"
+  );
+}
+
+// D3 (rodada 14, #694; emenda da revisao 1 da rodada 14): o bash divide a palavra
+// no $IFS, e o gate lia `gh$IFS` como uma palavra so. `$IFS` e `${IFS}` viram um
+// espaco no comando inteiro, sem rastrear aspas: rastrear aspa aqui nao conhece
+// heredoc nem comentario, e uma aspa solta no corpo de um heredoc escondia o
+// `gh${IFS}` da linha seguinte. Falha fechada: a troca so vale na copia que o gate
+// analisa. `$IFSx` e outra variavel e nao troca.
+function trocarIfsPorEspaco(s) {
+  // Colado num `#`, o `$IFS` vira espaco + contrabarra: o bash le o `#` no meio
+  // da palavra (o comentario e decidido antes da expansao), e o espaco sozinho
+  // faria o gate ver um comentario que esconde o resto da linha (`a$IFS#; gh ...`,
+  // revisao do commit 18ecb4bf). O espaco continua separando as palavras: `_`
+  // colava `close$IFS#12` em `close_#12`, e o gh aceita `#12` (revisao do 4fb5da84).
+  const trocado = s.replace(/(\$\{IFS\}|\$IFS(?![A-Za-z0-9_]))(?=(#?))/g, (m, ifs, cerquilha) => (cerquilha ? " \\" : " "));
+  return trocado;
+}
+// D2 (gate-segmentador, Issue #689): dentro de aspas duplas a contrabarra so
+// escapa `"`, `\`, `$` e crase; em aspas ANSI-C ($'...') escapa qualquer um.
+const ESCAPAVEIS_EM_ASPAS_DUPLAS = new Set(['"', "\\", "$", "`"]);
+function escapaDentroDaAspa(aspa, proximo) {
+  return aspa === "$'" || (aspa === '"' && ESCAPAVEIS_EM_ASPAS_DUPLAS.has(proximo));
+}
+// D6 (gate-segmentador, Issue #689): "$(cat <<'DELIM'\n...\nDELIM\n)" tem fim
+// exato (o bash fecha o heredoc na primeira linha igual ao delimitador) e o
+// corpo de heredoc citado e literal. Essa forma e opaca para o laco de fora e
+// fica fora do D3.
+const HEREDOC_CANONICO = /\$\(cat <<'([A-Za-z_][A-Za-z0-9_]*)'\n[\s\S]*?\n\1\n\)/y;
+// D3 (gate-segmentador, Issue #689): interior de "$(...)" cujo fim a contagem
+// de parenteses nao acha com seguranca (aspa, crase, comentario, heredoc,
+// contrabarra, case).
+const INTERIOR_COMPLEXO = /['"`#<\\]|\bcase\b/;
+
 function segmentosParaGate(cmd) {
+  gastarVarredura(cmd.length);
+  // D3 (rodada 14): a copia que o gate analisa ja tem `$IFS` como espaco.
+  cmd = trocarIfsPorEspaco(cmd);
   // Tarefa 13 (#309, revisao 2): colapsa contrabarra+LF/CRLF de nivel
   // superior (nao citada em aspas simples) ANTES de fatiar em segmentos —
   // senao o `\n` cru vira fronteira de segmento incondicional (abaixo) e
   // parte `gh issue \<LF>close 12` em dois pedaços que isolados nao
   // bloqueiam. Ver docblock de `colapsaContinuacaoDeLinhaNoTopo`.
+  // Linha com `#` que termina em contrabarra tem duas leituras possiveis. Se o
+  // `#` abre comentario, a contrabarra nao continua nada (`echo hi #x\` + quebra
+  // + `gh ...` roda o gh); se o `#` esta citado ou escapado (`echo "a #b"; g\` +
+  // quebra + `h issue close 12`), o bash junta as linhas SEM espaco. O gate
+  // acompanha as aspas desde o inicio do comando (comentario pulado ate a quebra)
+  // e escolhe a leitura principal pelo que ve: `#` fora de aspas divide (a
+  // contrabarra sai), `#` citado junta. A outra leitura vira segmento extra,
+  // julgado pelo gate normal, porque o rastreio de aspas e simples (heredoc,
+  // `$(...)` com aspas dentro) e pode errar: so barra quando uma das leituras e
+  // escrita de verdade. Assim `gh issue comment 5 --body "ver #3" \` + quebra +
+  // `--repo o/r` e `gh pr create --title "Fix #12" \` + quebra + `--body-file b.md`
+  // passam como na base. A juncao segue enquanto a linha de baixo terminar em
+  // contrabarra (inclusive linha vazia), e a linha de baixo vai em lookahead para
+  // tambem ser examinada. O `#` conta depois de qualquer inicio de palavra
+  // nao escapado (parentese, chave, redirecao, crase). Revisoes de seguranca da
+  // zerar-issues-14 (commits 4fb5da84 a 9f85ee5b).
+  const leiturasExtras = [];
+  let varrido = 0;
+  let aspaAberta = null;
+  const varreAspas = (texto, ate, pararNoComentario) => {
+    let k = varrido;
+    let escapadoEm = -1;
+    for (; k < ate; k++) {
+      const ch = texto[k];
+      if (aspaAberta === "'") { if (ch === "'") aspaAberta = null; continue; }
+      if (aspaAberta === "$'" || aspaAberta === '"') {
+        if (ch === "\\") { k++; continue; }
+        if (ch === (aspaAberta === '"' ? '"' : "'")) aspaAberta = null;
+        continue;
+      }
+      if (ch === "\\") { k++; escapadoEm = k; continue; }
+      if (ch === "'") { aspaAberta = k > 0 && texto[k - 1] === "$" ? "$'" : "'"; continue; }
+      if (ch === '"') { aspaAberta = '"'; continue; }
+      if (ch === "#" && (k === 0 || (escapadoEm !== k - 1 && /[\s;&|(){}<>`]/.test(texto[k - 1])))) {
+        if (pararNoComentario) { varrido = k; return k; }
+        const nl = texto.indexOf("\n", k);
+        k = (nl < 0 ? texto.length : nl) - 1;
+      }
+    }
+    varrido = Math.max(k, ate);
+    return -1;
+  };
+  cmd = cmd.replace(/^((?:[^\n]*[\s;&|(){}<>`])?#[^\n]*?)\\+(?=(\r?\n)([^\n]*))/gm, (m, linha, quebra, seguinte, offset, texto) => {
+    let pos = offset + m.length + quebra.length;
+    let continuacao = "";
+    // Sem teto de linhas: o orcamento de varredura (D4d) cobra cada linha lida
+    // e barra o comando gigante (revisao 3: o teto de 64 barrava comando legitimo).
+    for (;;) {
+      const fim = texto.indexOf("\n", pos);
+      const prox = texto.slice(pos, fim < 0 ? undefined : fim).replace(/\r$/, "");
+      gastarVarredura(prox.length + 1);
+      if (fim >= 0 && /\\$/.test(prox)) {
+        continuacao += prox.replace(/\\+$/, "");
+        pos = fim + 1;
+        continue;
+      }
+      continuacao += prox;
+      break;
+    }
+    if (offset > varrido) gastarVarredura(offset - varrido);
+    gastarVarredura(linha.length);
+    varreAspas(texto, offset, false);
+    if (aspaAberta === null && varreAspas(texto, offset + linha.length, true) >= 0) {
+      // `#` fora de aspas: leitura principal dividida, a juntada vai de extra.
+      varrido = offset + m.length;
+      leiturasExtras.push(linha + continuacao);
+      return linha;
+    }
+    // `#` citado (ou linha que comeca dentro de aspa): a contrabarra continua
+    // a linha. Na outra leitura (o `#` era comentario) as linhas de baixo
+    // continuam umas nas outras, entao vao de extra JUNTADAS como o bash junta
+    // (`g\` + quebra + `h issue close 12`; revisao do commit 39c15107).
+    leiturasExtras.push(continuacao);
+    return m;
+  });
   cmd = colapsaContinuacaoDeLinhaNoTopo(cmd);
   const segmentos = [];
   let atual = "";
@@ -188,7 +350,116 @@ function segmentosParaGate(cmd) {
   for (let i = 0; i < cmd.length; i++) {
     const c = cmd[i];
 
+    // Crase (Issue #685, D1 de docs/rainforest/design/gate-crase.md): fora de
+    // aspas simples, a crase executa o que esta dentro, como o `$(...)` do P4.
+    // `echo `gh issue close 12`` fecha a Issue de verdade. O texto de dentro
+    // vira segmento adicional (verificado recursivamente); o texto bruto da
+    // crase entra inteiro em `atual`, pelo mesmo motivo do P4 (`gh pr create
+    // --body`). O conteudo da crase e opaco para o rastreio de aspas de fora
+    // (D4): sem isso, `echo `echo "`; gh issue close 12` deixava a aspa de
+    // dentro aberta e escondia o `; gh issue close` como texto citado.
+    // Crase sem par vai ate o fim do comando. Escapada so com numero IMPAR de
+    // contrabarras antes (\\+crase e contrabarra literal + crase viva, D5). O
+    // texto de dentro e desescapado como o bash faz (\+crase, \\, \$) antes
+    // de recursar: crase aninhada com \+crase e crase viva (D5). A crase e
+    // conferida tambem dentro de $(...) entre aspas, alem da recursao do P4
+    // (D7): pular a regiao do $(...) dependia de achar o fim dele contando
+    // parenteses sem entender aspas nem heredoc, e isso abria bypass.
+    // D4c (rodada 14): no PowerShell a crase escapa o caractere seguinte: `" e
+    // `t sao literais e nao abrem substituicao. Dentro de aspas simples nao escapa.
+    if (FERRAMENTA === "PowerShell" && c === "`" && aspa !== "'" && i + 1 < cmd.length) {
+      atual += c + cmd[i + 1];
+      i += 1;
+      continue;
+    }
+    if (c === "`" && aspa !== "'" && aspa !== "$'" && !escapadaPorContrabarra(cmd, i)) {
+      let j = i + 1;
+      let internoCrase = "";
+      while (j < cmd.length && !(cmd[j] === "`" && !escapadaPorContrabarra(cmd, j))) {
+        internoCrase += cmd[j];
+        j += 1;
+      }
+      if (internoCrase.trim()) {
+        for (const sub of segmentosParaGate(internoCrase.replace(/\\([\\`$])/g, "$1"))) {
+          if (sub.trim()) segmentos.push(sub);
+        }
+      }
+      atual += cmd.slice(i, Math.min(j + 1, cmd.length));
+      i = j;
+      continue;
+    }
+
+    // D2 (gate-segmentador, Issue #689): no Bash, contrabarra fora de aspas
+    // escapa o caractere seguinte (`echo \"; gh issue close 12` executa o gh).
+    // No PowerShell a contrabarra e literal.
+    if (FERRAMENTA !== "PowerShell" && aspa === null && c === "\\" && i + 1 < cmd.length) {
+      atual += c + cmd[i + 1];
+      i += 1;
+      continue;
+    }
+
+    // Comentario (revisao 1 da zerar-issues-14): no Bash, fora de aspas, `#` no
+    // comeco de palavra vai ate o fim da linha, e aspa dentro dele nao abre nada.
+    // Sem isto, `echo hi # don't` + quebra + `gh issue close 12` lia o resto como
+    // citado. Comentario CERTO (`#` no comeco, depois de espaco nao escapado, `;`,
+    // `&` ou `|`, fora de `${`) pode citar `gh` e passa (W2: `ls # gh pr merge 7`).
+    // Comentario DUVIDOSO (`$(true)#`, `a\ #`, `${x:-a #b}`), em que o bash pode nao
+    // ver comentario nenhum: `gh` como palavra no texto barra (falha fechada;
+    // revisao de seguranca do commit b0bf62d2). O texto e achatado sem aspas,
+    // contrabarra, crase, `$`, parenteses e chaves (`g$()h`). No PowerShell vale
+    // o mesmo, e `<#` abre bloco ate `#>`.
+    const abreBlocoPs = FERRAMENTA === "PowerShell" && c === "<" && cmd[i + 1] === "#";
+    if (aspa === null && (abreBlocoPs || (c === "#" && (i === 0 || /[\s;&|()]/.test(cmd[i - 1]))))) {
+      // Qualquer `${` antes do `#`, em qualquer linha, deixa o comentario duvidoso:
+      // `${x:-` + quebra + `a #b}; gh ...` fecha a chave na linha de baixo e o gh
+      // roda, e chave aninhada (`${x:-${y}` ...) engana contagem por ultima ocorrencia
+      // (revisao de seguranca do commit 6207a501). Falha fechada.
+      // O mesmo vale para `((` (aritmetica): `(( 1 # 2 )); gh ...` roda o gh, e o
+      // bash nao le comentario dentro dele (revisao 2).
+      // Qualquer `((` antes do `#` deixa o comentario duvidoso, mesmo ja fechado:
+      // contar `((` contra `))` sem rastrear aspas e aninhamento foi enganado duas
+      // vezes (`(( $((1)) # 2 ))`, `))` citado). Custo aceito, como o do `${`:
+      // `$(( n + 1 )) # nota sobre gh` barra (revisoes de seguranca de 6fed0986 e 58bd9ab5).
+      const antesDoHash = cmd.slice(0, i);
+      // `$[` (aritmetica antiga) e `[[` tambem leem o `#` como texto (revisao do 34b57328).
+      const dentroDeChaves = ["${", "((", "$[", "[["].some((abre) => antesDoHash.includes(abre));
+      // Espaco escapado antes do `#`: contrabarra no Bash, crase no PowerShell
+      // (revisao de seguranca do commit 18ecb4bf).
+      const escapeDoShell = FERRAMENTA === "PowerShell" ? "`" : "\\";
+      let escapes = 0;
+      for (let k = i - 2; k >= 0 && cmd[k] === escapeDoShell; k -= 1) escapes += 1;
+      const espacoEscapado = i > 0 && escapes % 2 === 1;
+      const comentarioCerto = abreBlocoPs || ((i === 0 || /[\s;&|]/.test(cmd[i - 1])) && !espacoEscapado && !dentroDeChaves);
+      let fimComentario;
+      if (abreBlocoPs) {
+        const fechaBloco = cmd.indexOf("#>", i + 2);
+        fimComentario = fechaBloco === -1 ? cmd.length : fechaBloco + 2;
+      } else {
+        const fimLinha = cmd.indexOf("\n", i);
+        fimComentario = fimLinha === -1 ? cmd.length : fimLinha;
+      }
+      const palavrasDoComentario = cmd.slice(i, fimComentario).replace(/["'`\\$(){}]/g, "").split(/[\s;&|<>#]+/);
+      if (!comentarioCerto && palavrasDoComentario.some((p) => p !== "" && normalizarExecutavel(p) === "gh")) {
+        bloqueia(
+          "BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n" +
+          "Razão: há um 'gh' depois de um '#' que o gate não sabe se é comentário.\n\n" +
+          "Tire o 'gh' do comentário, ou rode o comando 'gh' sem '#' na mesma linha.\n"
+        );
+      }
+      // O bloco `<# ... #>` do PowerShell sai do segmento como espaco: deixado
+      // no texto, o token `#>` cortava o resto como comentario de linha
+      // (`<# nota #> gh issue close 12`; revisao 2, preexistente).
+      atual += abreBlocoPs ? " " : cmd.slice(i, fimComentario);
+      i = fimComentario - 1;
+      continue;
+    }
+
     if (aspa) {
+      if (FERRAMENTA !== "PowerShell" && c === "\\" && i + 1 < cmd.length && escapaDentroDaAspa(aspa, cmd[i + 1])) {
+        atual += c + cmd[i + 1];
+        i += 1;
+        continue;
+      }
       // P4 (rodada 8, lote 3, 2026-09-04): `$(...)` DENTRO de aspas DUPLAS
       // e executado pelo bash mesmo citado — `echo "$(gh issue close 42)"`
       // fecha a Issue de verdade. Ate aqui `segmentosParaGate` so descia em
@@ -204,10 +475,47 @@ function segmentosParaGate(cmd) {
       // ver o `$(` e bloquear por ilegivel — cortar o texto ali quebraria
       // essa checagem). O conteudo interno so GANHA verificacao a mais.
       if (aspa === '"' && c === "$" && cmd[i + 1] === "(") {
+        // D6 (gate-segmentador): forma canonica do heredoc citado vai inteira
+        // para `atual` e o interior e recursado; o corpo nao entra no laco.
+        // A regex varre ate achar o delimitador: so roda com o prefixo, e cobra
+        // o resto do comando ANTES (sem fechamento, ela iria ate o fim a cada `"$(`).
+        const prefixoCanonico = cmd.startsWith("$(cat <<'", i);
+        if (prefixoCanonico) gastarVarredura(cmd.length - i);
+        HEREDOC_CANONICO.lastIndex = i;
+        const canonico = prefixoCanonico ? HEREDOC_CANONICO.exec(cmd) : null;
+        // A primeira linha igual ao delimitador tem de ser a que vem antes do
+        // `)`: um DELIM anterior fecha o heredoc no bash, e o resto executa
+        // (revisao 1 do gate-segmentador).
+        const fimExato = canonico !== null && canonico[0].indexOf("\n" + canonico[1] + "\n") === canonico[0].length - canonico[1].length - 3;
+        if (fimExato) {
+          for (const sub of segmentosParaGate(canonico[0].slice(2, -1))) {
+            if (sub.trim()) segmentos.push(sub);
+          }
+          atual += canonico[0];
+          i += canonico[0].length - 1;
+          continue;
+        }
         let profundidade = 1;
         let j = i + 2;
         let interno = "";
         while (j < cmd.length && profundidade > 0) {
+          // D4a (rodada 14, #692): a expansao ${...} inteira, com as chaves
+          // balanceadas, sai da contagem; o ')' dentro dela nao fecha o $(.
+          if (cmd[j] === "$" && cmd[j + 1] === "{") {
+            let chaves = 0;
+            let k = j + 1;
+            for (; k < cmd.length; k += 1) {
+              if (cmd[k] === "{") chaves += 1;
+              else if (cmd[k] === "}") {
+                chaves -= 1;
+                if (chaves === 0) break;
+              }
+            }
+            const fimExpansao = Math.min(k + 1, cmd.length);
+            interno += cmd.slice(j, fimExpansao);
+            j = fimExpansao;
+            continue;
+          }
           if (cmd[j] === "(") profundidade += 1;
           else if (cmd[j] === ")") {
             profundidade -= 1;
@@ -216,14 +524,38 @@ function segmentosParaGate(cmd) {
           interno += cmd[j];
           j += 1;
         }
-        if (interno.trim()) segmentos.push(interno);
+        gastarVarredura(j - i);
+        // D3 (gate-segmentador): o fim do $(...) sai da contagem de parenteses,
+        // que nao entende aspas; com interior complexo o laco de fora pode
+        // reler o resto com o estado de aspas errado. Com gh de escrita do $(
+        // em diante, barra (falha fechada). Gatilho booleano: nao conta gh.
+        if (INTERIOR_COMPLEXO.test(interno) && temGhLiteralQueEscreve(cmd.slice(i))) {
+          bloqueia(
+            "BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n" +
+            "Razão: o comando tem \"$(...)\" com aspa, crase, comentário, heredoc ou case dentro, e um 'gh' que escreve depois dele;\n" +
+            "o gate não acha o fim da substituição com segurança.\n\n" +
+            "Rode o 'gh' em comando separado. Texto de corpo vai por --body-file ou git commit -F <arquivo>.\n"
+          );
+        }
+        // A recursao (e nao o push cru) desce em crase e heredoc la dentro (D6).
+        if (interno.trim()) {
+          for (const sub of segmentosParaGate(interno)) {
+            if (sub.trim()) segmentos.push(sub);
+          }
+        }
       }
-      if (c === aspa) aspa = null;
+      if (c === aspa || (aspa === "$'" && c === "'")) aspa = null;
       atual += c;
       continue;
     }
     if (c === '"' || c === "'") {
-      aspa = c;
+      aspa = c === "'" && FERRAMENTA !== "PowerShell" && abreAnsiC(cmd, i) ? "$'" : c;
+      atual += c;
+      continue;
+    }
+    // #752: no Bash, o `|` de `>|` (noclobber) é redirecionamento e não separa. A regra é a da
+    // lib (`pipeDeNoclobber`), para o texto deste segmento casar com o do mapa de cwd.
+    if (FERRAMENTA !== "PowerShell" && pipeDeNoclobber(cmd, i)) {
       atual += c;
       continue;
     }
@@ -295,18 +627,44 @@ function segmentosParaGate(cmd) {
       let k = i + 3;
       while (k < cmd.length && (cmd[k] === ' ' || cmd[k] === '\t')) k++;
       let conteudo = '';
-      if (cmd[k] === "'" || cmd[k] === '"') {
-        const aspa = cmd[k];
-        k++;
-        while (k < cmd.length && cmd[k] !== aspa) { conteudo += cmd[k]; k++; }
-        if (k < cmd.length) k++; // fecha a aspa
-      } else {
-        // Palavra nua: `\` escapa o caractere seguinte (`gh\ issue\ close`
-        // é UMA palavra com espaços para o bash — quinta revisão).
-        while (k < cmd.length && !/[\s;&|]/.test(cmd[k])) {
-          if (cmd[k] === '\\' && k + 1 < cmd.length) { conteudo += cmd[k + 1]; k += 2; continue; }
-          conteudo += cmd[k]; k++;
+      // A palavra inteira, como o bash a monta: trechos citados e nus colados
+      // (`'echo x'"; gh issue close 12"`, `echo\ x";gh ..."`) sao UMA palavra
+      // e so terminam em espaco, ; & | fora de aspas (revisao 3 do
+      // gate-segmentador). Fora de aspas `\` escapa o seguinte (`gh\ issue\
+      // close`, quinta revisao); entre aspas duplas escapa ", \, $ e crase.
+      while (k < cmd.length && !/[\s;&|]/.test(cmd[k])) {
+        // D4b (rodada 14, #692): `$'...'` e `$"..."` sao aspas do bash, nao um `$`
+        // solto. O `$` sai e a palavra e lida ate a aspa que fecha; no `$'` a
+        // contrabarra escapa o caractere seguinte, como no ANSI-C do bash.
+        if (cmd[k] === "$" && (cmd[k + 1] === "'" || cmd[k + 1] === '"')) {
+          const tipoAspa = cmd[k + 1];
+          k += 2;
+          while (k < cmd.length && cmd[k] !== tipoAspa) {
+            if (cmd[k] === "\\" && k + 1 < cmd.length && (tipoAspa === "'" || ESCAPAVEIS_EM_ASPAS_DUPLAS.has(cmd[k + 1]))) {
+              // Rodada 14, D4b: no `$'...'` o ANSI-C converte \n, \t e \r no caractere
+              // real. Os outros escapes seguem como estavam (hex e octal sao D6).
+              const controle = tipoAspa === "'" ? { n: "\n", t: "\t", r: "\r" }[cmd[k + 1]] : undefined;
+              conteudo += controle !== undefined ? controle : cmd[k + 1];
+              k += 2;
+              continue;
+            }
+            conteudo += cmd[k]; k++;
+          }
+          if (k < cmd.length) k++; // fecha a aspa
+          continue;
         }
+        const aspaDaPalavra = cmd[k] === "'" || cmd[k] === '"' ? cmd[k] : null;
+        if (aspaDaPalavra) {
+          k++;
+          while (k < cmd.length && cmd[k] !== aspaDaPalavra) {
+            if (aspaDaPalavra === '"' && cmd[k] === '\\' && k + 1 < cmd.length && ESCAPAVEIS_EM_ASPAS_DUPLAS.has(cmd[k + 1])) { conteudo += cmd[k + 1]; k += 2; continue; }
+            conteudo += cmd[k]; k++;
+          }
+          if (k < cmd.length) k++; // fecha a aspa
+          continue;
+        }
+        if (cmd[k] === '\\' && k + 1 < cmd.length) { conteudo += cmd[k + 1]; k += 2; continue; }
+        conteudo += cmd[k]; k++;
       }
       if (linhaDoHeredocTemInterpretador(cmd, i)) {
         for (const sub of segmentosParaGate(conteudo)) {
@@ -318,8 +676,10 @@ function segmentosParaGate(cmd) {
         // `cat <<<'gh issue close 12' > s.sh` + `bash s.sh` executa.
         TEXTOS_DE_HEREDOC.push(conteudo);
       }
-      atual += cmd.slice(i, k);
-      i = k - 1;
+      // D1 (gate-segmentador, Issue #689): o ramo consome so os tres `<`; a
+      // palavra segue pelo laco, onde crase, aspas e $( tem ramo proprio.
+      atual += "<<<";
+      i += 2; // D1 (gate-segmentador): a palavra do here-string volta ao laco
       continue;
     }
     if (c === "<" && cmd[i + 1] === "<") {
@@ -372,7 +732,7 @@ function segmentosParaGate(cmd) {
           // Fechado quando o corpo NAO chega ate `fim` (a linha do delimitador
           // ficou de fora dele); sem fechamento, o corpo é tudo até o fim.
           const fechado = inicioCorpo + 1 + heredoc.corpo.length < heredoc.fim;
-          const depois = fechado ? cmd.slice(heredoc.fim - 1) : '';
+          const depois = fechado ? restoDepoisDoHeredoc(cmd, heredoc.fim) : '';
           cmd = cmd.slice(0, inicioCorpo) + depois;
         }
         i = j - 1;
@@ -383,6 +743,9 @@ function segmentosParaGate(cmd) {
   }
 
   if (atual.trim()) segmentos.push(atual);
+  for (const juntada of leiturasExtras) {
+    for (const sub of segmentosParaGate(juntada)) segmentos.push(sub);
+  }
   return segmentos;
 }
 
@@ -536,13 +899,32 @@ function repoDoGh(tokens) {
   return repo;
 }
 
+// Grafias que o pflag do gh aceita para o corpo do PR: `-b`/`--body` leem o
+// corpo direto; `-F`/`--body-file` leem de arquivo. `-B` (--base) e `-f`
+// (--fill) NÃO são corpo (design gate-pr-flag-curta, D1).
+const FLAGS_CORPO_DIRETO = new Set(["--body", "-b"]);
+const FLAGS_CORPO_ARQUIVO = new Set(["--body-file", "-F"]);
+// Flags de valor do pr create/edit e issue create/comment (D5): o token
+// seguinte é o valor delas, nunca uma flag.
+const FLAGS_COM_VALOR = new Set([
+  "--title", "-t", "--base", "-B", "--head", "-H", "--repo", "-R",
+  "--assignee", "-a", "--label", "-l", "--milestone", "-m", "--project", "-p",
+  "--reviewer", "-r", "--template", "-T", "--recover", "--attach", "--blocked-by", "--blocking", "--parent", "--type",
+  "--add-assignee", "--add-label", "--add-project", "--add-reviewer",
+  "--remove-assignee", "--remove-label", "--remove-project", "--remove-reviewer",
+]);
+
 /**
  * Extrai o corpo do comando `gh pr create` ou `gh pr edit` (o `--body` de
  * `gh pr merge` NÃO passa por aqui — é a mensagem do merge commit, lida à
  * parte via `gh pr view` em `verificarComandoGh`).
- * Procura por `--body <valor>`/`--body=<valor>`/`-b <valor>` (o corpo direto)
- * ou `--body-file <arquivo>`/`--body-file=<arquivo>`.
- * Retorna { tipo: "direto"|"arquivo"|"nenhum", conteudo: string|null, legivel: bool }
+ * Lê `-b`/`--body` (corpo direto) e `-F`/`--body-file` (arquivo), com o valor
+ * no token seguinte, depois de `=` ou colado à flag curta (`-Fx`), e pula o
+ * valor das `FLAGS_COM_VALOR` (design gate-pr-flag-curta, D1, D2 e D5). Junta
+ * TODAS as ocorrências (D3): legíveis, devolve { tipo, conteudo: a junção,
+ * legivel: true }; havendo uma ilegível, devolve a primeira delas com
+ * `conteudoLegivel` (a junção das legíveis, para a checagem de palavra falsa
+ * do `issue create`/`issue comment`); sem nenhuma, { tipo: "nenhum" }.
  *
  * P3 (rodada 8, lote 3, 2026-09-04): a versao anterior usava o regex
  * `/--body\s+["']([^"']+)["']/i` sobre o texto CRU do comando — ele para no
@@ -566,39 +948,59 @@ function repoDoGh(tokens) {
  */
 function extrairCorpoDoPR(segmento, cwdSegmento) {
   const toks = tokensComAspas(segmento);
+  // D3: todas as ocorrências de corpo no segmento, não só a primeira.
+  const achados = [];
   for (let i = 0; i < toks.length; i += 1) {
     const tok = toks[i].v;
     const pontoIgual = tok.indexOf("=");
-    const chave = (pontoIgual === -1 ? tok : tok.slice(0, pontoIgual)).toLowerCase();
+    const longa = tok.startsWith("--");
+    const curta = !longa && /^-[A-Za-z]/.test(tok);
+    const chave = longa
+      ? (pontoIgual === -1 ? tok : tok.slice(0, pontoIgual)).toLowerCase()
+      : tok.slice(0, 2);
+    // valor na mesma palavra: --x=v, -Fv ou -F=v (pflag)
+    const colado = longa
+      ? (pontoIgual === -1 ? null : tok.slice(pontoIgual + 1))
+      : (curta && tok.length > 2 ? tok.slice(2).replace(/^=/, "") : null);
 
-    if (chave === "--body" || chave === "-b") {
+    if ((longa || curta) && FLAGS_COM_VALOR.has(chave)) {
+      if (colado === null) i += 1;
+      continue;
+    }
+
+    if ((longa || curta) && FLAGS_CORPO_DIRETO.has(chave)) {
       let corpo;
-      if (pontoIgual !== -1) {
-        corpo = tok.slice(pontoIgual + 1);
+      if (colado !== null) {
+        corpo = colado;
       } else if (i + 1 < toks.length) {
         corpo = toks[i + 1].v;
+        i += 1;
       } else {
         continue;
       }
       // Validar se o corpo é legível: não contém $(...) nem crases.
       if (corpo.includes("$(") || corpo.includes("`")) {
-        return { tipo: "direto", conteudo: corpo, legivel: false };
+        achados.push({ tipo: "direto", conteudo: corpo, legivel: false });
+      } else {
+        achados.push({ tipo: "direto", conteudo: corpo, legivel: true });
       }
-      return { tipo: "direto", conteudo: corpo, legivel: true };
+      continue;
     }
 
-    if (chave === "--body-file") {
+    if ((longa || curta) && FLAGS_CORPO_ARQUIVO.has(chave)) {
       let arquivo;
-      if (pontoIgual !== -1) {
-        arquivo = tok.slice(pontoIgual + 1);
+      if (colado !== null) {
+        arquivo = colado;
       } else if (i + 1 < toks.length) {
         arquivo = toks[i + 1].v;
+        i += 1;
       } else {
         continue;
       }
       arquivo = normalizarMsys(arquivo);
       if (/[$\x60]/.test(arquivo)) {
-        return { tipo: "arquivo", conteudo: null, legivel: false, variavel: true };
+        achados.push({ tipo: "arquivo", conteudo: null, legivel: false, variavel: true });
+        continue;
       }
       if (!path.isAbsolute(arquivo) && cwdSegmento == null) {
         // Caminho relativo e não dá pra saber onde este segmento roda de
@@ -606,7 +1008,8 @@ function extrairCorpoDoPR(segmento, cwdSegmento) {
         // ler contra o cwd do PROCESSO do hook seria adivinhar um lugar que
         // pode não ser onde o `gh` roda — bloqueia por segurança, igual a
         // um arquivo ilegível.
-        return { tipo: "arquivo", conteudo: null, legivel: false, cwdIncerto: true };
+        achados.push({ tipo: "arquivo", conteudo: null, legivel: false, cwdIncerto: true });
+        continue;
       }
       const caminhoResolvido = path.isAbsolute(arquivo)
         ? arquivo
@@ -616,23 +1019,47 @@ function extrairCorpoDoPR(segmento, cwdSegmento) {
       // disco primeiro decidia pelo conteudo VELHO (revisao da zerar-issues-16).
       const corpoCriado = corpoDeHeredocQueCria(COMANDO_INTEIRO, caminhoResolvido, cwdSegmento);
       if (corpoCriado !== null) {
-        return { tipo: "arquivo", conteudo: corpoCriado.legivel ? corpoCriado.corpo : null, legivel: corpoCriado.legivel };
+        achados.push({ tipo: "arquivo", conteudo: corpoCriado.legivel ? corpoCriado.corpo : null, legivel: corpoCriado.legivel, heredoc: true });
+        continue;
       }
       try {
         const conteudo = fs.readFileSync(caminhoResolvido, "utf8");
-        return { tipo: "arquivo", conteudo, legivel: true };
-      } catch {
-        return { tipo: "arquivo", conteudo: null, legivel: false };
+        achados.push({ tipo: "arquivo", conteudo, legivel: true });
+      } catch (e) {
+        achados.push({ tipo: "arquivo", conteudo: null, legivel: false, caminho: arquivo, resolvido: caminhoResolvido, codigo: e && e.code });
       }
+      continue;
     }
   }
 
-  return { tipo: "nenhum", conteudo: null, legivel: false };
+  if (achados.length === 0) return { tipo: "nenhum", conteudo: null, legivel: false };
+  // Qualquer ocorrência ilegível decide pela recusa dela; legíveis, o
+  // conteúdo checado é a junção de todas.
+  const ilegivel = achados.find((a) => !a.legivel);
+  if (ilegivel) return { ...ilegivel, conteudoLegivel: achados.filter((a) => a.legivel).map((a) => a.conteudo).join("\n") };
+  return { ...achados[0], conteudo: achados.map((a) => a.conteudo).join("\n") };
 }
 
 function bloqueia(motivo) {
   process.stderr.write(motivo);
   process.exit(2);
+}
+
+function bloqueiaCorpo(razao) {
+  const receita = RECEITA_CORPO_PR;
+  bloqueia(`BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\nRazão: ${razao}\n\n${receita}`);
+}
+
+// Por que o --body-file não foi lido (D2): caminho do Git Bash que o node não
+// enxerga, arquivo que não existe, ou o código do erro.
+function motivoDaLeitura(caminho, resolvido, codigo) {
+  if (caminho === "-") return `--body-file - lê o corpo do stdin, que o gate não vê.`;
+  if (!caminho) return `--body-file veio vazio.`;
+  if (process.platform === "win32" && /^\/(?![A-Za-z](\/|$)|\/)/.test(caminho)) return `${caminho} é caminho do Git Bash: o gate roda em node no Windows e não enxerga o /tmp do Git Bash; use caminho absoluto do Windows.`;
+  const r = String(resolvido || "").replace(/\\/g, "/");
+  const onde = r && r !== caminho.replace(/\\/g, "/") ? `${caminho} (resolvido para ${r})` : caminho;
+  if (codigo === "ENOENT") return `O arquivo não existe em ${onde}.`;
+  return `Erro ${codigo || "desconhecido"} ao ler ${onde}.`;
 }
 
 // `WRAPPERS_DE_COMANDO`, `desempacotarWrapper` (agora
@@ -683,6 +1110,12 @@ const COM_VALOR_PR_MERGE = new Set([
   "--author-email", "-A", "--match-head-commit",
 ]);
 const AJUDA_PR_MERGE = new Set(["--help", "-h"]);
+// Ajuda nao escreve. So `--help`/`-h` como UNICO argumento depois do verbo:
+// em outra posicao pode ser valor de uma flag que o gate nao conhece (D3 de
+// docs/rainforest/design/fechar-issue-pronto-e-ajuda.md). Token com `$` ou
+// crase nao e ajuda: `gh help pr \`gh issue close 12\`` executa o close (D5).
+const AJUDA_GH = new Set(["--help", "-h"]);
+function ehAjudaDoGh(subcomandos) { return !subcomandos.some((t) => /[$`]/.test(t)) && (subcomandos[0] === "help" || (subcomandos.length === 3 && AJUDA_GH.has(subcomandos[2]))); }
 const FORMA_PERMITIDA_PR_MERGE =
   "gh pr merge <número ou URL do PR> [--squash|--merge|--rebase] [--delete-branch] [--repo dono/repo]";
 
@@ -827,6 +1260,131 @@ function barraFormaPrMerge(razao) {
     `  ${FORMA_PERMITIDA_PR_MERGE}\n` +
     `A URL completa do PR (https://github.com/dono/repo/pull/N) é a forma mais segura.\n`
   );
+}
+
+/**
+ * gates-sem-ruido D5 (2026-11-17, tarefa 3): o `gh pr merge` e julgado pelo
+ * proprio segmento quando o que vem antes e inerte (`cd D` ou `gh pr view`,
+ * `checks`, `status`). Hoje a lista de formas olha o comando inteiro, e um
+ * `cd D && gh pr merge 5` que nao tem nada de perigoso era barrado por
+ * "nao esta sozinho" (31 bloqueios na semana medida). Devolve o texto do
+ * segmento do merge (sem o ` 2>&1` final) ou `null`, e `null` cai no
+ * comportamento de antes. Na duvida, `null`: a funcao so afrouxa o que cabe nas
+ * formas abaixo, e tudo o mais fica como estava. Passos na ordem; qualquer
+ * falha devolve `null`.
+ */
+const SEG_MERGE_PROIBIDO_NO_INICIO = new Set(["export", "set", "alias", "unalias", "function", "source", ".", "eval", "exec"]);
+// Aperto (gates-sem-ruido D5, tarefa 6): `cd` so com caminho literal seguro, sem
+// `~` inicial (o bash so expande o `~` no comeco da palavra; no meio, como no
+// nome 8.3 `RUNNER~1` do CI, e literal), sem glob, sem `-` inicial (`cd -`
+// troca de diretorio sem dizer qual).
+const SEG_MERGE_ANTES_OK = [/^cd (?![-~])[A-Za-z0-9._\/:~-]+$/, /^gh pr (view|checks|status)( [^\s>]+)*$/];
+const SEG_MERGE_E_TAIL_HEAD = /^(tail|head) -\d+$/;
+function segmentoDoMerge(comando) {
+  // 1. PowerShell tem outra regra de aspa e de escape: fica de fora.
+  if (FERRAMENTA === "PowerShell") return null;
+  if (typeof comando !== "string") return null;
+  // 2. Caractere de expansao, agrupamento, redirecao ou comentario: fora.
+  // ` 2>&1` e o unico `>` aceito; qualquer outro `>` barra.
+  if (/[$`(){}<\\#\r]/.test(comando)) return null;
+  if (comando.split(" 2>&1").join("").includes(">")) return null;
+  // 3. Divide fora de aspas simples e duplas. `&&`, `||`, `|`, `;` e quebra de
+  // linha separam; `&` sozinho (fora de ` 2>&1`) barra; aspa aberta barra.
+  const partes = [];
+  let aspa = null;
+  let atual = "";
+  for (let i = 0; i < comando.length; i += 1) {
+    const c = comando[i];
+    if (aspa) {
+      if (c === aspa) aspa = null;
+      atual += c;
+      continue;
+    }
+    if (c === "'" || c === '"') { aspa = c; atual += c; continue; }
+    if (comando.startsWith(" 2>&1", i)) { atual += " 2>&1"; i += 4; continue; }
+    if (c === "&" && comando[i + 1] === "&") { partes.push({ texto: atual, sep: "&&" }); atual = ""; i += 1; continue; }
+    if (c === "|" && comando[i + 1] === "|") { partes.push({ texto: atual, sep: "||" }); atual = ""; i += 1; continue; }
+    if (c === "|") { partes.push({ texto: atual, sep: "|" }); atual = ""; continue; }
+    if (c === ";" || c === "\n") { partes.push({ texto: atual, sep: ";" }); atual = ""; continue; }
+    if (c === "&") return null;
+    atual += c;
+  }
+  if (aspa) return null;
+  partes.push({ texto: atual, sep: null });
+  if (partes.some((p) => p.texto.trim() === "")) return null;
+  // 4. Conferencia cruzada: cada parte tem de existir, aparada, na lista do
+  // segmentador do gate. Assim o corte daqui nunca e um que o gate nao ve.
+  const listaDoGate = segmentosParaGate(comando).map((s) => s.trim());
+  if (partes.some((p) => !listaDoGate.includes(p.texto.trim()))) return null;
+  // 5. Exatamente uma parte comeca por `gh pr merge`, e nenhuma outra parte
+  // menciona `merge` (aperto: sem ele, `gh pr merge 5; gh.exe pr merge 6` daria
+  // ao segundo merge o texto do primeiro, com a descricao do PR 5). O resto do
+  // segmento do merge tem de passar na forma unica.
+  const ehMerge = (t) => {
+    const k = t.trim().split(/\s+/);
+    return k[0] === "gh" && k[1] === "pr" && k[2] === "merge";
+  };
+  const indicesMerge = [];
+  partes.forEach((p, k) => { if (ehMerge(p.texto)) indicesMerge.push(k); });
+  if (indicesMerge.length !== 1) return null;
+  const m = indicesMerge[0];
+  // Leitura `gh pr view|checks|status` nao conta: `--json mergedAt` cita a palavra
+  // sem ser merge (achado 6 do revisar).
+  if (partes.filter((p) => p.texto.includes("merge") && !SEG_MERGE_ANTES_OK[1].test(p.texto.trim())).length !== 1) return null;
+  const textoMerge = partes[m].texto.trim().replace(/ 2>&1$/, "");
+  if (!comandoUnicoSemShell(textoMerge)) return null;
+  // Aperto (gates-sem-ruido D5, tarefa 6): parte que nao e o merge nem leitura
+  // permitida nao pode ter `gh` como primeiro token, depois de
+  // tokenizada e sem contrabarra. Pega `gh pr me''rge 6` e `"gh" pr merge 6`,
+  // que a checagem de substring `merge` deixava passar.
+  for (let k = 0; k < partes.length; k += 1) {
+    if (k === m) continue;
+    const t = partes[k].texto.trim();
+    // Leitura de PR passa antes e depois do merge: conferir o estado depois de
+    // mergear e o padrao (achado 6 do revisar).
+    if (SEG_MERGE_ANTES_OK[1].test(t)) continue;
+    let toks;
+    try { toks = tokensComAspas(t).map((x) => x.v); } catch { return null; }
+    if (toks.length === 0 || normalizarExecutavel(semContrabarra(toks[0])) === "gh") return null;
+  }
+  // 6. Pipe depois do merge: so `| tail -N` ou `| head -N`, uma vez, e nada mais
+  // com `|` (nem `||`) depois dele.
+  const comPipe = [];
+  for (let k = m; k < partes.length; k += 1) {
+    if (partes[k].sep === "|" || partes[k].sep === "||") comPipe.push(k);
+  }
+  if (comPipe.length > 0) {
+    if (comPipe.length !== 1 || comPipe[0] !== m || partes[m].sep !== "|") return null;
+    const seguinte = partes[m + 1];
+    if (!seguinte || !SEG_MERGE_E_TAIL_HEAD.test(seguinte.texto.trim())) return null;
+  }
+  // 7. Antes do merge, so `cd D` (um token literal) ou `gh pr view|checks|status`,
+  // separados por `;` ou `&&` (nao `|`, nao `||`: aperto alem do plano, na duvida).
+  for (let k = 0; k < m; k += 1) {
+    const t = partes[k].texto.trim();
+    if (!SEG_MERGE_ANTES_OK.some((re) => re.test(t))) return null;
+    if (partes[k].sep !== ";" && partes[k].sep !== "&&") return null;
+  }
+  // 8. Nenhuma parte comeca por palavra que mexe no ambiente ou executa outra coisa,
+  // nem por atribuicao (`GH_REPO=x`).
+  for (const p of partes) {
+    const primeiro = p.texto.trim().split(/\s+/)[0];
+    if (SEG_MERGE_PROIBIDO_NO_INICIO.has(primeiro) || primeiro.includes("=")) return null;
+  }
+  // 9. Devolve o segmento do merge.
+  return textoMerge;
+}
+
+/**
+ * gates-sem-ruido D5 aperto (tarefa 6): o texto isolado so vale para o merge que
+ * o gate esta julgando quando e IGUAL ao segmento desse merge. Sem a conferencia,
+ * um `segmentoDoMerge` que devolve o merge de outro segmento daria a este a
+ * descricao do outro PR. Aparado, sem ` 2>&1` final, nos dois lados.
+ */
+function segmentoConfere(isolado, segmento) {
+  if (typeof isolado !== "string" || typeof segmento !== "string") return false;
+  const limpa = (s) => s.trim().replace(/ 2>&1$/, "").trim();
+  return limpa(isolado) === limpa(segmento);
 }
 
 /**
@@ -990,6 +1548,7 @@ function verificarComandoGh(segmento, subcomandos, cwdSegmento, textoDoComando =
       `Escreva o subcomando por extenso (ex.: 'gh pr merge 5', 'gh issue view 12').\n`
     );
   }
+  if (ehAjudaDoGh(subcomandos)) return;
 
   // `gh api` que mergeia PR ou fecha Issue faz pela API o que `gh pr merge` e
   // `gh issue close` fazem pela CLI, sem a checagem de evidencia (revisao 2).
@@ -1037,42 +1596,39 @@ function verificarComandoGh(segmento, subcomandos, cwdSegmento, textoDoComando =
 
     // Corpo ilegível (não consegue ler com segurança)
     if (!corpoDoPR.legivel) {
+      // Cada recusa diz a razão e termina na mesma receita (D1 de
+      // docs/rainforest/design/2026-11-07-receita-corpo-pr.md): sugestões
+      // diferentes por recusa levavam o agente de uma recusa a outra.
       if (corpoDoPR.tipo === "arquivo" && corpoDoPR.variavel) {
-        bloqueia(
-          `BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n` +
-          `Razão: --body-file contém uma variável que o gate não resolve ($, crase).\n\n` +
-          `O gate lê o arquivo antes de o 'gh' rodar e não expande variável: qualquer ` +
-          `forma com $ continua barrada. Escreva o caminho literal, por extenso, ` +
-          `no --body-file (ex.: --body-file "C:/caminho/literal/corpo.md").\n`
+        bloqueiaCorpo(
+          `--body-file contém uma variável que o gate não resolve ($, crase). ` +
+          `O gate lê o arquivo antes de o 'gh' rodar e não expande variável.`
         );
       } else if (corpoDoPR.tipo === "arquivo" && corpoDoPR.cwdIncerto) {
-        bloqueia(
-          `BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n` +
-          `Razão: --body-file usa caminho relativo, e o diretório efetivo deste ` +
+        bloqueiaCorpo(
+          `--body-file usa caminho relativo, e o diretório efetivo deste ` +
           `comando não pôde ser determinado com segurança (cd/pushd dinâmico ou ` +
-          `não resolvível antes do 'gh').\n\n` +
-          `Use um caminho absoluto em --body-file, ou remova o 'cd' dinâmico antes do 'gh'.\n`
+          `não resolvível antes do 'gh').`
+        );
+      } else if (corpoDoPR.tipo === "arquivo" && corpoDoPR.heredoc) {
+        bloqueiaCorpo(
+          `o heredoc deste comando, que cria o --body-file, tem $ ou crase com ` +
+          `delimitador sem aspas, e o gate não lê o que a substituição produz.`
         );
       } else if (corpoDoPR.tipo === "arquivo") {
-        bloqueia(
-          `BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n` +
-          `Razão: não consegui ler o arquivo de corpo do PR — o gate o lê ANTES de o ` +
-          `comando rodar, e nada neste comando o cria por heredoc.\n\n` +
-          `Grave o corpo antes (ferramenta de escrita, ou num comando separado) e rode ` +
-          `o 'gh' em seguida; ou use --body "texto".\n`
+        bloqueiaCorpo(
+          `não consegui ler o arquivo de corpo do PR — o gate o lê ANTES de o ` +
+          `comando rodar, e nada neste comando o cria por heredoc. ` +
+          motivoDaLeitura(corpoDoPR.caminho, corpoDoPR.resolvido, corpoDoPR.codigo)
         );
       } else if (corpoDoPR.tipo === "direto" && (corpoDoPR.conteudo.includes("$(") || corpoDoPR.conteudo.includes("`"))) {
-        bloqueia(
-          `BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n` +
-          `Razão: o corpo do PR contém substituição de comando (\\$(...) ou backticks), não consegui ler com segurança.\n\n` +
-          `Use --body "texto-plano" ou --body-file <arquivo> com o corpo já expandido.\n`
+        bloqueiaCorpo(
+          `o corpo do PR contém substituição de comando ($(...) ou backticks), não consegui ler com segurança.`
         );
       } else {
-        bloqueia(
-          `BLOQUEADO pelo gate de fechamento de Issue do rainforest-mind.\n\n` +
-          `Razão: o corpo do PR vem de editor interativo (sem --body ou --body-file).\n\n` +
-          `Se o corpo cita 'closes #N', a checagem não consegue ler.\n` +
-          `Use --body "texto" ou --body-file <arquivo> para incluir a informação de fechamento.\n`
+        bloqueiaCorpo(
+          `o corpo do PR vem de editor interativo (sem --body ou --body-file); ` +
+          `se ele citar 'closes #N', a checagem não consegue ler.`
         );
       }
     }
@@ -1088,9 +1644,9 @@ function verificarComandoGh(segmento, subcomandos, cwdSegmento, textoDoComando =
     const corpoIssue = extrairCorpoDoPR(segmento, cwdSegmento);
 
     // Só verifica palavras-chave falsas; não precisa de `--body` explícito
-    if (corpoIssue.legivel && corpoIssue.conteudo) {
-      verificarFalsasChaves(corpoIssue.conteudo);
-    }
+    // Ilegível somado a legível: a palavra falsa dos legíveis ainda conta.
+    const texto = corpoIssue.legivel ? corpoIssue.conteudo : corpoIssue.conteudoLegivel;
+    if (texto) verificarFalsasChaves(texto);
   }
 
   // Caso (e): `gh issue comment` → verificar corpo para palavras-chave falsas
@@ -1098,9 +1654,8 @@ function verificarComandoGh(segmento, subcomandos, cwdSegmento, textoDoComando =
     const corpoComentario = extrairCorpoDoPR(segmento, cwdSegmento);
 
     // Só verifica palavras-chave falsas; não precisa de `--body` explícito
-    if (corpoComentario.legivel && corpoComentario.conteudo) {
-      verificarFalsasChaves(corpoComentario.conteudo);
-    }
+    const texto = corpoComentario.legivel ? corpoComentario.conteudo : corpoComentario.conteudoLegivel;
+    if (texto) verificarFalsasChaves(texto);
   }
 
   // Caso (c): `gh pr merge` → NÃO ler o `--body` (é a mensagem do merge
@@ -1110,9 +1665,15 @@ function verificarComandoGh(segmento, subcomandos, cwdSegmento, textoDoComando =
   if (subcomandos[0] === "pr" && subcomandos[1] === "merge") {
     // Lista de formas permitidas (#496, Q1): fora dela, barra. Ver o docblock
     // de `analisarPrMerge`.
-    const forma = analisarPrMerge(textoDoComando);
+    const isolado = segmentoDoMerge(textoDoComando);
+    const forma = analisarPrMerge(isolado !== null && segmentoConfere(isolado, segmento) ? isolado : textoDoComando);
     if (forma.ajuda) return;
     const { ref, repo, mensagens, arquivos } = forma;
+    // gates-sem-ruido D5 aperto (tarefa 6): sem --repo, sem URL do PR e sem
+    // diretorio resolvido, o merge nao tem repositorio certo: barra.
+    if (!repo && !(typeof ref === "string" && ref.startsWith("https://")) && !cwdSegmento) {
+      barraFormaPrMerge(`não sei em que repositório o merge roda (cd incerto); use --repo dono/repo ou a URL do PR.`);
+    }
     const repoDaIssue = repo || repoDaUrlDoPr(ref);
     for (const arquivo of arquivos) {
       const caminho = arquivo === "-" ? null
@@ -1253,6 +1814,16 @@ let LENDO_SOURCE = 0;
 let CWD_DO_EVENTO = "";
 // Bash ou PowerShell: o PowerShell 5.1 monta o argv do .exe a seu modo.
 let FERRAMENTA = "";
+// D7 (gate-segmentador, Issue #689): o texto de dentro de um wrapper segue as
+// regras de aspas e escape do wrapper, nao as da ferramenta que o chamou.
+const WRAPPERS_BASH = new Set(["bash", "sh", "zsh", "ksh", "dash", "eval"]);
+const WRAPPERS_POWERSHELL = new Set(["pwsh", "powershell", "cmd", "invoke-expression", "iex"]);
+function dialetoDoWrapper(token, atual) {
+  const exe = normalizarExecutavel(token);
+  if (WRAPPERS_BASH.has(exe)) return "Bash";
+  if (WRAPPERS_POWERSHELL.has(exe)) return "PowerShell";
+  return atual;
+}
 const RE_MUDA_DIRETORIO = /(?:^|[\s;&|({])(?:cd|pushd)(?=\s|$)/;
 
 // Busca TEXTUAL de `gh [-R x|--repo x] issue close|create|comment` ou `gh ... pr
@@ -1263,6 +1834,10 @@ function temGhLiteralQueEscreve(texto) {
   // `$'..'`/`$".."` sao aspas do bash: o `$` colado na aspa sai junto com ela.
   // Aspas, crase e contrabarra SOMEM (nao viram espaco): `c''lose`, `\"close\"`
   // e `-R \"a/b\"` voltam a ser as palavras que o shell ve.
+  // Sem decodificar `$'...'`: a regex que achava o span casava num `$'` falso
+  // (fim de `'$'`) e `iss\ue` virava `iss`+U+000E, escondendo o `issue` que o
+  // bash executa (revisao 7 de gate-segmentador; Q1 B do Luis, 2026-11-12).
+  // ANSI-C escondendo o `gh` dentro de `"$(...)"` fica na Issue #694.
   const v = String(texto).replace(/\$(?=["'])/g, "").replace(/["'\x60\\]/g, "").split(/[\s;&|(){}]+/).filter(Boolean);
   const escreve = { issue: ["close", "create", "comment"], pr: ["create", "edit", "merge"] };
   for (let i = 0; i < v.length; i++) {
@@ -1318,7 +1893,7 @@ function processarSegmento(segmento, mapaCwd, contadores, ferramenta) {
   const ordem = contadores.get(alvo) || 0;
   contadores.set(alvo, ordem + 1);
 
-  const toksComAspas = tokensComAspas(segmento);
+  const toksComAspas = tokensComAspas(segmento, { contrabarra: FERRAMENTA !== "PowerShell" });
   if (toksComAspas.length === 0) return;
 
   const pos = posicaoDeComando(toksComAspas);
@@ -1377,7 +1952,8 @@ function processarSegmento(segmento, mapaCwd, contadores, ferramenta) {
     try {
       // Caminho relativo dentro do arquivo carregado resolve contra o cwd de
       // quem carregou (`.` nao muda de diretorio), nao contra a pasta do arquivo.
-      const mapaArquivo = cwdPorSegmento(conteudoSource, cwdSource || path.dirname(resolvidoSource));
+      // #752: o `>|` so e redirecionamento fora do PowerShell, como no `segmentosParaGate`.
+      const mapaArquivo = cwdPorSegmento(conteudoSource, cwdSource || path.dirname(resolvidoSource), undefined, { noclobber: FERRAMENTA !== "PowerShell" });
       const contadoresArquivo = new Map();
       for (const sub of segmentosParaGate(conteudoSource)) {
         processarSegmento(sub, mapaArquivo, contadoresArquivo, ferramenta);
@@ -1402,10 +1978,44 @@ function processarSegmento(segmento, mapaCwd, contadores, ferramenta) {
   // desempacotador de STRING. Usa `textoAPartir(toksComAspas, pos)` quando
   // `pos` existe (o texto dali pra frente, sem o prefixo ja consumido);
   // sem posicao de comando (`pos === null`), nao ha o que desempacotar.
-  const { interno, ilegivel } = pos === null
+  // `eval` do bash junta os VALORES das palavras com espaco e reinterpreta o
+  // resultado: `eval echo\ x\;gh pr merge 5` roda `echo x;gh pr merge 5`. Remontar
+  // as palavras com aspas e desempacotar deixava o `;` dentro de aspa (revisao 5
+  // de gate-segmentador, D8).
+  const ehEvalDoBash = pos !== null && FERRAMENTA !== "PowerShell" && toksComAspas[pos].v === "eval" && pos + 1 < toksComAspas.length;
+  const internoDoEval = ehEvalDoBash
+    ? toksComAspas.slice(pos + 1).map((t) => (t.q && t.aspa === '"' ? reduzEscapeAspasDuplas(t.v) : t.v)).join(" ")
+    : null;
+  const resDesempacote = pos === null
     ? { interno: null, ilegivel: false }
-    : desempacotarWrapperDeString(textoAPartir(toksComAspas, pos), { ferramenta, scriptComVariavel: 'desconhecido' });
-  if (ilegivel) {
+    : ehEvalDoBash
+      ? { interno: internoDoEval, ilegivel: contemConstrucaoIlegivel(internoDoEval) }
+      : desempacotarWrapperDeString(textoAPartir(toksComAspas, pos), { ferramenta, scriptComVariavel: 'desconhecido' });
+  const { interno, ilegivel } = resDesempacote;
+  // #699: `bash -c` e primos (escopo "palavra") leem so a palavra do script; o
+  // resto do segmento (`$0`, `$1`...) nao roda, e a checagem de aspas mistas
+  // dele barrava argumento sem gh (#708). A palavra mista ja sai ilegivel do desempacotador.
+  const escopoPalavra = resDesempacote.escopo === "palavra";
+  // Revisao 6 de gate-segmentador (Q1 A): palavra de aspas mistas com
+  // contrabarra (`"echo"' \"; gh issue close 12'`) tem a contrabarra reduzida
+  // aqui pela regra da PRIMEIRA aspa, e o bash reduz cada trecho pela propria
+  // aspa. Dentro de wrapper, com `gh` que escreve no texto dela, a leitura nao
+  // e segura: ilegivel. Basta haver um `gh` qualquer no texto depois do wrapper:
+  // procurar so o `gh` de escrita deixava passar flag entre o substantivo e o
+  // verbo (`gh issue -R o/r close`) e expansao de chaves (`gh issue {close,}`),
+  // que o bash executa (revisao de seguranca do commit f06775e7).
+  const depois = toksComAspas.slice(pos + 1);
+  // Tres revisoes de seguranca seguidas acharam um jeito de esconder o `gh` da
+  // procura (flag entre substantivo e verbo, chaves, ANSI-C, glob): a palavra
+  // mista com contrabarra dentro de wrapper barra SEMPRE, sem procurar `gh`,
+  // como `bash -c "$x"` ja barra (falha fechada).
+  // So quando o wrapper fala bash (revisao 7, Q1 B): em `cmd /c`, `pwsh -Command`,
+  // `iex` e `&` a contrabarra e literal, e `-I"C:\x"` nao esconde nada. Decide o
+  // dialeto do WRAPPER, nao a ferramenta: `bash -c` pelo PowerShell segue barrando.
+  const exeDoWrapper = pos === null ? "" : normalizarExecutavel(toksComAspas[pos].v);
+  const wrapperSemContrabarra = ["cmd", "pwsh", "powershell", "iex", "invoke-expression", "&"].includes(exeDoWrapper);
+  const mistaComGh = !wrapperSemContrabarra && interno !== null && !escopoPalavra && depois.some((t) => t.mista && t.v.includes("\\"));
+  if (ilegivel || mistaComGh) {
     // Dentro de arquivo carregado, ilegivel so passa quando NAO ha `gh` que
     // fecha/cria literal no texto (D16: fica fora o `gh` montado de variavel).
     // `bash -c "gh issue close 1 && echo $HOME"` tem o literal: barra.
@@ -1428,8 +2038,14 @@ function processarSegmento(segmento, mapaCwd, contadores, ferramenta) {
     );
   }
   if (interno !== null) {
-    for (const sub of segmentosParaGate(interno)) {
-      processarSegmento(sub, mapaCwd, contadores, ferramenta);
+    const anterior = FERRAMENTA;
+    FERRAMENTA = dialetoDoWrapper(toksComAspas[pos].v, anterior);
+    try {
+      for (const sub of segmentosParaGate(interno)) {
+        processarSegmento(sub, mapaCwd, contadores, ferramenta);
+      }
+    } finally {
+      FERRAMENTA = anterior;
     }
     return;
   }
@@ -1472,7 +2088,7 @@ function verificarTextosDeHeredoc(mapaCwd, contadores, ferramenta) {
     for (const linha of corpo.split('\n')) {
       if (!linha.trim()) continue;
       let toks;
-      try { toks = tokensComAspas(linha); } catch { toks = linha.split(/\s+/).filter(Boolean).map((v) => ({ v, q: false })); }
+      try { toks = tokensComAspas(linha, { contrabarra: FERRAMENTA !== "PowerShell" }); } catch { toks = linha.split(/\s+/).filter(Boolean).map((v) => ({ v, q: false })); }
       const idxComentario = toks.findIndex((t) => !t.q && t.v.startsWith("#"));
       const valores = (idxComentario === -1 ? toks : toks.slice(0, idxComentario)).map((t) => t.v);
       const idx = indiceGhComVerbo(valores);
@@ -1524,7 +2140,14 @@ function main() {
   // `gate-staging-total.cjs` usam) — resolve `--body-file` relativo contra
   // onde o `gh` roda de verdade, não contra o cwd do processo do hook. Ver
   // docblock de `cwdDoSegmento`.
-  const mapaCwd = cwdPorSegmento(comando, cwdDoEvento);
+  // Volta 3 do revisor (#746): no PowerShell o pipeline move, e o mapa sabe disso; sem a
+  // ferramenta, `Set-Location X | Out-Null` virava incerto. No Bash o mapa segue sem dialeto,
+  // e o `cd` de pipeline fica incerto: com `shopt -s lastpipe` o último elemento move de
+  // verdade, e aqui errar para o lado de barrar custa pouco (revisão de segurança do 0d0e8f2b).
+  const mapaCwd = nome === "PowerShell"
+    ? cwdPorSegmento(comando, cwdDoEvento, false, { ferramentaPowerShell: true })
+    // #752: no Bash, o `>|` é redirecionamento, e a palavra seguinte é o arquivo.
+    : cwdPorSegmento(comando, cwdDoEvento, undefined, { noclobber: true });
 
   // Rodada 16, lote 3, 2026-09-04: contador por texto de segmento,
   // compartilhado com toda a recursão de `processarSegmento` — resolve a

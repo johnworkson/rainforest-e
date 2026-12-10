@@ -335,6 +335,24 @@ else
   falhou=$((falhou+1)); echo "  FALHA versao maior que a da main passa: exit $rc"; printf '%s\n' "$saida" | sed 's/^/         /'
 fi
 
+# Sufixo -eN do fork rainforest-e (FORK.md): 2.27.2-e2 sobre 2.27.2-e1 e' bump
+# legitimo; o mesmo -eN empata e recusa; e o N compara como numero (e10 > e9).
+E_MAIOR="$RAIZ/sufixo-e-maior"; montar_com_origin "$E_MAIOR" "2.27.2-e1" "2.27.2-e2"
+E_IGUAL="$RAIZ/sufixo-e-igual"; montar_com_origin "$E_IGUAL" "2.27.2-e1" "2.27.2-e1"
+E_DEZ="$RAIZ/sufixo-e-dez";     montar_com_origin "$E_DEZ"   "2.27.2-e9" "2.27.2-e10"
+for par in "$E_MAIOR|0|-e2 sobre -e1 passa" "$E_IGUAL|2|mesmo -eN recusa" "$E_DEZ|0|-e10 sobre -e9 passa (numero, nao string)"; do
+  d="${par%%|*}"; resto="${par#*|}"; esp="${resto%%|*}"; nome="${resto#*|}"
+  if ! (cd "$d" && git rev-parse origin/main >/dev/null 2>&1); then
+    falhou=$((falhou+1)); echo "  FALHA fixture $d: origin/main nao resolve"; continue
+  fi
+  saida=$(cd "$d" && node "scripts/conferir-versao.cjs" --teto 999 2>&1); rc=$?
+  if [ "$rc" = "$esp" ]; then
+    ok=$((ok+1)); echo "  ok   sufixo do fork: $nome (exit $rc)"
+  else
+    falhou=$((falhou+1)); echo "  FALHA sufixo do fork: $nome: exit $rc, esperado $esp"; printf '%s\n' "$saida" | sed 's/^/         /'
+  fi
+done
+
 echo
 echo "== bump PENDENTE desarma o teto; sem bump pendente ele continua mordendo =="
 # Achado fechando o fluxo da portaria, em 14/09/2026. O teto recusou um `fechar`
@@ -470,8 +488,9 @@ else
 fi
 
 echo
-echo "== so livro de repos e relatorio mudaram: nao ha o que lancar =="
+echo "== livro de repos e relatorio mudaram: o livro e' metodo, entao exige bump =="
 # PR #490 (2026-10-10): registrar um repo avaliado custava bump de versao.
+# Em 2026-12-06 o livro saiu da lista de registro (D1): o que sobrou no repo chega ao cache.
 SO_LIVRO="$RAIZ/so-livro"
 git clone -q "$EM_DIA_REMOTO" "$SO_LIVRO"
 git -C "$SO_LIVRO" config user.email t@t; git -C "$SO_LIVRO" config user.name t
@@ -481,10 +500,10 @@ echo '| `x/y` | 2026-10-10 | fora da ancora | 1 | 2026-10-10 |' > "$SO_LIVRO/vig
 echo '# y' > "$SO_LIVRO/relatorios/2026-10-10-y.md"
 git -C "$SO_LIVRO" add vigias relatorios; git -C "$SO_LIVRO" commit -qm "livro: y"
 saida=$(cd "$SO_LIVRO" && node "scripts/conferir-versao.cjs" --teto 999 2>&1); rc=$?
-if [ "$rc" = 0 ] && printf '%s' "$saida" | grep -qF "nada que o cache execute"; then
-  ok=$((ok+1)); echo "  ok   so livro de repos e relatorio a frente nao exige bump (exit $rc)"
+if [ "$rc" = 2 ] && printf '%s' "$saida" | grep -qF "nao e' maior"; then
+  ok=$((ok+1)); echo "  ok   livro e relatorio a frente exigem bump (exit $rc)"
 else
-  falhou=$((falhou+1)); echo "  FALHA so livro a frente: exit $rc"; printf '%s\n' "$saida" | sed 's/^/         /'
+  falhou=$((falhou+1)); echo "  FALHA livro e relatorio a frente: exit $rc"; printf '%s\n' "$saida" | sed 's/^/         /'
 fi
 
 # Arquivo exato, nao a pasta: outro arquivo de vigias/ e' lido pelo vigia.
@@ -495,6 +514,22 @@ if [ "$rc" = 2 ] && printf '%s' "$saida" | grep -qF "nao e' maior"; then
   ok=$((ok+1)); echo "  ok   livro MAIS outro arquivo de vigias/ continua recusando (exit $rc)"
 else
   falhou=$((falhou+1)); echo "  FALHA livro mais vigia: exit $rc"; printf '%s\n' "$saida" | sed 's/^/         /'
+fi
+
+# So relatorio: o unico registro que nada executa, sem bump.
+echo "== so relatorio mudou: nao ha o que lancar =="
+SO_REL="$RAIZ/so-relatorio"
+git clone -q "$EM_DIA_REMOTO" "$SO_REL"
+git -C "$SO_REL" config user.email t@t; git -C "$SO_REL" config user.name t
+git -C "$SO_REL" config commit.gpgsign false
+mkdir -p "$SO_REL/relatorios"
+echo '# x' > "$SO_REL/relatorios/x.md"
+git -C "$SO_REL" add relatorios; git -C "$SO_REL" commit -qm "relatorio: x"
+saida=$(cd "$SO_REL" && node "scripts/conferir-versao.cjs" --teto 999 2>&1); rc=$?
+if [ "$rc" = 0 ] && printf '%s' "$saida" | grep -qF "nada que o cache execute"; then
+  ok=$((ok+1)); echo "  ok   so relatorio a frente nao exige bump (exit $rc)"
+else
+  falhou=$((falhou+1)); echo "  FALHA so relatorio a frente: exit $rc"; printf '%s\n' "$saida" | sed 's/^/         /'
 fi
 
 # Prefixo, nao substring: um arquivo cujo caminho so CONTEM o nome da pasta nao isenta.
