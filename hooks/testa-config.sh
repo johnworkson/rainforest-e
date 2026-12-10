@@ -246,18 +246,45 @@ else
   falhou=$((falhou+1)); echo "  FALHA matcher do ferramentas-consulta veio '$MATCHER', esperava 'Bash'"
 fi
 
-OUTROS="$(hjson '
+echo
+echo "== hooks.json: cada gate com o matcher das ferramentas que o código dele lê =="
+# Design faxina-plugins-skills, D2 e D3: cada gate do PreToolUse tem o matcher igual ao
+# conjunto de tool_name que o código dele compara. Sem matcher, o gate subia um processo
+# do SO em toda chamada de ferramenta (Read, Grep, Agent, MCP...). Esta conferência prova
+# o conteúdo, não a contagem: nenhum bloco sem matcher, e todo nome que o gate lê aparece
+# como alternativa exata no matcher do bloco que o registra. Tirar PowerShell do matcher do
+# gate-worktree reprova aqui.
+SEM_MATCHER="$(hjson '
   const h = require(process.argv[1]).hooks;
   const semMatcher = (h.PreToolUse || []).filter(b => b.matcher === undefined);
-  process.stdout.write(String(semMatcher.reduce((n,b) => n + b.hooks.length, 0)));
+  process.stdout.write(String(semMatcher.length));
 ')"
-# Sete desde 2026-09-12: o gate-mensagem-commit.cjs (D2 do absorver-plugin-terceiro)
-# entrou no mesmo bloco sem matcher, atras do gate-git-verificacao.cjs. Oito no
-# mesmo dia: o gate-verificador-staged.cjs (D26 do zerar-issues, Issue #235).
-if [ "$OUTROS" = "8" ]; then
-  ok=$((ok+1)); echo "  ok   os oito gates sem matcher estão presentes"
+if [ "$SEM_MATCHER" = "0" ]; then
+  ok=$((ok+1)); echo "  ok   nenhum bloco do PreToolUse sem matcher"
 else
-  falhou=$((falhou+1)); echo "  FALHA gates sem matcher: $OUTROS, esperava 8"
+  falhou=$((falhou+1)); echo "  FALHA blocos do PreToolUse sem matcher: $SEM_MATCHER, esperava 0"
+fi
+
+FALTAM="$(hjson '
+  const fs = require("fs"), p = require("path");
+  const h = require(process.argv[1]).hooks.PreToolUse || [];
+  const dir = p.dirname(process.argv[1]);
+  const gates = ["gate-worktree","gate-staging-total","gate-git-verificacao","gate-verificador-staged","gate-mensagem-commit","gate-publicacao-destino","gate-repo-alheio","gate-fechar-issue"];
+  const saida = [];
+  for (const g of gates) {
+    const bloco = h.find(b => (b.hooks || []).some(x => String(x.command).includes(g + ".cjs")));
+    if (!bloco) { saida.push(g + ":sem-bloco"); continue; }
+    const alternativas = String(bloco.matcher || "").split("|");
+    const fonte = fs.readFileSync(p.join(dir, g + ".cjs"), "utf8");
+    const lidos = new Set([...fonte.matchAll(/"(Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|Task|Agent|WebFetch|Skill)"/g)].map(m => m[1]));
+    for (const nome of lidos) if (!alternativas.includes(nome)) saida.push(g + ":" + nome);
+  }
+  process.stdout.write(saida.join("\n"));
+')"
+if [ -z "$FALTAM" ]; then
+  ok=$((ok+1)); echo "  ok   os 8 gates têm no matcher toda ferramenta que o código lê"
+else
+  falhou=$((falhou+1)); echo "  FALHA ferramenta lida pelo gate e ausente do matcher: $(echo "$FALTAM" | tr '\n' ' ')"
 fi
 
 # `PostToolUse` sobe um processo do SO por evento: 15.331 eventos em oito dias
