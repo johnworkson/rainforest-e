@@ -1,0 +1,304 @@
+Data: 2026-12-10
+Termos: matcher, gates, PreToolUse, comandos, duplicados, latencia
+
+$ gh issue list --state all --search "matcher" --limit 200 --json number,title,state
+[]
+
+
+$ gh issue list --state all --search "gates" --limit 200 --json number,title,state
+[{"number":17,"state":"OPEN","title":"Windows: 6 baterias falham, 4 delas de gates de segurança (pré-existente)"},{"number":11,"state":"CLOSED","title":"Memória do assunto no briefing do Agent anula o veredito do auto mode e vaza memória de outro projeto"}]
+
+
+$ gh issue list --state all --search "PreToolUse" --limit 200 --json number,title,state
+[{"number":6,"state":"OPEN","title":"executar: avisar quando um só agente recebe várias tarefas do plano"},{"number":10,"state":"OPEN","title":"gate-fechar-issue barra `& \"$var\\...\\go.exe\"` no PowerShell, mesmo com executável literal que não é gh"},{"number":11,"state":"CLOSED","title":"Memória do assunto no briefing do Agent anula o veredito do auto mode e vaza memória de outro projeto"}]
+
+
+$ gh issue list --state all --search "comandos" --limit 200 --json number,title,state
+[]
+
+
+$ gh issue list --state all --search "duplicados" --limit 200 --json number,title,state
+[]
+
+
+$ gh issue list --state all --search "latencia" --limit 200 --json number,title,state
+[]
+
+
+$ gh pr list --state all --search "matcher" --limit 200 --json number,title,state
+[]
+
+
+$ gh pr list --state all --search "gates" --limit 200 --json number,title,state
+[{"number":16,"state":"MERGED","title":"Merge do original rainforest-mind 2.27.2 no fork (2.27.2-e1)"},{"number":1,"state":"MERGED","title":"Fork rainforest-e: marketplace renomeado, plugin mantido"}]
+
+
+$ gh pr list --state all --search "PreToolUse" --limit 200 --json number,title,state
+[{"number":12,"state":"MERGED","title":"Memória do assunto no Agent: nada em auto mode, só do projeto da sessão (2.3.3)"}]
+
+
+$ gh pr list --state all --search "comandos" --limit 200 --json number,title,state
+[]
+
+
+$ gh pr list --state all --search "duplicados" --limit 200 --json number,title,state
+[]
+
+
+$ gh pr list --state all --search "latencia" --limit 200 --json number,title,state
+[]
+
+
+$ git ls-remote --heads origin | grep -F "matcher"
+(vazio)
+
+$ git ls-remote --heads origin | grep -F "gates"
+(vazio)
+
+$ git ls-remote --heads origin | grep -F "PreToolUse"
+(vazio)
+
+$ git ls-remote --heads origin | grep -F "comandos"
+(vazio)
+
+$ git ls-remote --heads origin | grep -F "duplicados"
+(vazio)
+
+$ git ls-remote --heads origin | grep -F "latencia"
+(vazio)
+
+$ git log --all --grep="matcher" --oneline
+64d5e301 memoria: injecao pelo assunto no pedido e no subagente (1.49.0) (#437)
+dd2aa020 Zerar as Issues #409-#414, #417, #419 (1.46.0) (#426)
+99c5e5b7 Zerar as 12 Issues da revisao bimestral (1.43.0) (#416)
+02d5d99a gate-subagente-sem-gh: nega gh de escrita em subagente (tarefa 1)
+ef77e1e2 A portaria de subagente vale em toda sessao (fecha a decisao 1 da #241) (#255)
+d0a3af00 Verificar: testa-config conta oito gates sem matcher, com o gate novo
+cbdcc670 Fechar o estagio executar do fluxo absorver-plugin-terceiro
+72fe131e Ajustar duas baterias que a rodada completa do T15 deixou vermelhas
+f6738ed4 Integracao com a main 1.3.0: sexto gate na contagem, e emenda do plano
+67b6f6c2 Fluxo 9 T2 fechada: amostra REAL do payload colhida em sessao nova
+939d6401 Fluxo 9 T2: hook de captura + bateria da catraca + settings.json versionado
+56ea03cc Fecha #76: a janela sabe que a ferramenta falta antes de tentar (#116)
+b0d17caa Memoria e dados do rainforest saem de dependencia fragil (#22)
+
+$ git log --all --grep="gates" --oneline
+eb41046b Estado: fechar ok da gates-comportamento (PR #772 mergeado) (#773)
+f9513d92 Gates de comportamento: S6 barra Issue que cabia no PR, S8 avisa termo recusado (2.23.0) (#772)
+eb2b1222 verificar roda as checagens baratas do CI; quatro [baixa] (2.22.1) (#769)
+dd3fa83a Revisão bimestral das regras: 138 observações, idioma padrão, trilho protheus, #761 (2.21.0) (#763)
+6c166a9c Gates de gh leem >| como redirecionamento (#752) (#757)
+fe0cace2 cd isolado em pipeline e segundo plano nos gates (2.18.2) (#753)
+471aea8f Recência do .gates.json pelo git e repositório misto (2.18.0) (#749)
+2b5972d2 cd e pushd com opção seguidos no cwd-efetivo (2.17.6) (#747)
+403833f0 Comentario depois do movedor e segunda leitura no gate de bateria (2.17.5) (#744)
+3bb5396d Segmentador lê escape, $'...' e comentário como o shell; duas leituras nos gates (2.17.4) (#741)
+6a144d19 Heredoc: continuação e arquivo executado por outro caminho (2.17.3) (#738)
+020946ce Portaria e publicação: trilho protheus na pasta do cliente e nome da org no endpoint (2.17.1) (#733)
+368382c1 Estado: fechar ok do gates-sem-ruido (PR #725 mergeado) (#727)
+d95a5eff Gates sem ruído: menos bloqueio falso como hook error (2.17.0) (#725)
+55da5f9d Rodada 14: gh escondido dos gates de fechamento e de subagente (2.16.0) (#718)
+56c63465 gate-fechar-issue não se deixa esconder por here-string, contrabarra e $(...) (2.13.3) (#711)
+81389825 Fork rainforest-e: marketplace renomeado, plugin mantido
+1c7a14b1 Estado: fechar ok do colheita-coordenacao-e-gates (PR #630 mergeado) (#631)
+1d7dcb4f Colheita: carimbo com hash real, exemplos prescritos contra o gate e regra 6 com sessao dona viva (2.2.0) (#630)
+6b276c32 Gates de repo alheio e de PR em outro repo, e livro anti-slop (1.60.2) (#497)
+2ee28b93 Pendencia do fluxo so sai com destino (#449), versao 1.56.0 (#469)
+33a0d6b1 Merge pull request #444 from luisfmontes/fluxo/ps-prefixo
+3a578557 Versao 1.50.2: dica de PowerShell nos gates de fluxo
+d46931b5 gates de fluxo: dica do prefixo & para PowerShell na mensagem
+55c2e990 Protheus: fluxo aberto pelo campo branch do .gates.json (#430, D10)
+71b5036b Plano: emenda 2, tarefas 8 a 11 para a rodada 2 do revisar
+99c5e5b7 Zerar as 12 Issues da revisao bimestral (1.43.0) (#416)
+5e9055ef E14: brainstorm exige modelo de ameaca quando o design cria trava
+1509f27b I5 + I6 rodada 2: controle positivo nos 10 gates e caso --max 1
+4d3c9283 Tarefa 13: replay de corpus comandos contra 10 gates
+553b257a Merge pull request #357 from luisfmontes/fluxo/zerar-issues-12
+02d5d99a gate-subagente-sem-gh: nega gh de escrita em subagente (tarefa 1)
+67fae632 Versao 1.24.0: zerar-issues-9 (tarefa 8)
+fff2a310 integra tarefas 1 e 2 (#337 #313)
+14b3e4f5 gate-busca-raiz: projeto pelo cwd do evento, heredoc e separadores
+e91f78db fix(estado): toggle contrato-veredito desligado desarma as travas do marcar revisar (D11, Tarefa 15)
+a56533fe prompts: tira arqueologia datada e drift da regra 10
+9c05ee9a Merge pull request #318 from luisfmontes/fix/gate-call-operator-literal
+68978c3d gates: & com alvo literal no PowerShell e comando comum, nao ilegivel
+2405f76a Merge pull request #316 from luisfmontes/fix/gate-bash-var-caminho
+1b4cd293 versao 1.23.1: conserto do gate para bash "$VAR/caminho"
+33367532 gates: bash "$VAR/caminho" e caminho de script, nao wrapper ilegivel
+16f27f73 zerar-issues-8: tarefa 13 e a lista real de arquivos da 11
+7054f133 zerar-issues-8: tarefas 8-9, coproc e parametro especial (achados 1-2 da revisao)
+074053d3 gate: pular palavra reservada do shell na posicao de comando (#309)
+9dc9c00b Registra a reancoragem e refaz a evidencia de instalacao
+eabeb898 Alinha manifesto Codex em 1.19.2 e reancora as ancoras de corpo
+e79236ff Zerar issues 4: heredoc e dado, visibilidade do remoto, varredura unica e token sem qualificador (#271)
+c7bccf50 Docs: D5 e T5 passam a 1.13.2; portaria tem oito baterias
+2f2c81d6 Docs: D5 e T5 passam a 1.12.2; placar do staging re-medido apos o merge
+cc1e10ce Gate de Issue: interpretador atras de wrapper e escapes no here-string nu
+c06cdb0f Gate de Issue: here-string dirigido a interpretador e script
+f5751d1a Gate de Issue: <<< e here-string, nao heredoc
+d0ade68b Gate de Issue: com <<- a linha de fechamento fecha sem as TABs, como no bash
+93ceca0e Gate de Issue: so o corpo do heredoc e dado; o resto da linha e comando
+59f58081 Docs: heredoc e dado no gate de Issue, radar custa quatro chamadas
+38f4d267 Handover: o que a CI e o laco completo pegaram na rodada 2
+d0a3af00 Verificar: testa-config conta oito gates sem matcher, com o gate novo
+4830663a Revisar (rodada 2): os tres achados do revisor, fechados
+89dec12a Tarefa 33 (D21, D22, D26): README e travas contam o que a rodada 2 trouxe
+1e834f81 Tarefa 29 (D26): gate-verificador-staged barra o commit pelo blob staged
+cbdcc670 Fechar o estagio executar do fluxo absorver-plugin-terceiro
+72fe131e Ajustar duas baterias que a rodada completa do T15 deixou vermelhas
+5d4a07f9 Declarar modelo de ameaça nos gates — D11 do absorver-plugin-terceiro
+4c8d38a7 Tarefa 4 (D4): gate-publicacao-destino nao nomeia a escotilha ao subagente (Issue #220)
+8eb02f36 Fecha o buraco do relogio e trava o isolamento com payload hostil
+e80d4ffe D6: conserta quatro achados de revisão independente
+99aea25a T5: Régua medida da escada, com fronteira de honestidade
+381c95ea Fluxo 8: plano do handover.cjs, com o regente.cjs cortado e o corte justificado
+c208a280 1.4.0: MINOR, porque entrou comportamento novo e um hook novo
+2448df0d Tarefa 1, rodada 3: o caso media o instrumento errado, e a isencao media o valor inteiro
+f6738ed4 Integracao com a main 1.3.0: sexto gate na contagem, e emenda do plano
+fb190484 Lote 3: 17a revisao reprovada (injecao no gate-fechar-issue; &{...} atravessa dois gates)
+45210f87 Merge lote 3 rodada 18 (source/./& viram ilegivel nos tres gates) into fluxo/guardas
+b622fa5e Lote 3 rodada 18: source/./& viram ilegivel nos tres gates
+8b6b78c7 Merge lote 3 rodada 11 (timeout -s/-k; wrapper de string nos tres gates) into fluxo/guardas
+743835e8 Lote 3 rodada 11: timeout -s/-k na tabela de flags; wrapper de string (eval, -c, iex) desempacotado nos tres gates
+a62263db Lote 3: revisar reprovado (9a revisao: timeout -s, iex nos gates de git) — executar reaberto
+3a65fb45 Merge lote 3 rodada 9 (env -C por tokens, iex, gates em PowerShell) into fluxo/guardas
+a091a8ce Lote 3: revisar reprovado (7a revisao: env -u + --chdir, iex, gates so em Bash) e emenda — gates cobrem a ferramenta PowerShell
+140bd737 Lote 3: revisar reprovado (6a revisao: env -u, apostrofo no --body, $( ) em aspas, cd mascarado, truncar antes de sanear) e emenda — modelo de ameaca dos gates por texto
+a787bfbd Merge lote 3 rodada 6 (& simples nos tres gates; git -C por posicao de comando) into fluxo/guardas
+c13f2003 Lote 3 rodada 6: & simples separa segmento nos tres gates; git -C so quando git e o comando e so naquele segmento
+ca314a55 Ajustar esperado de gates em testa-config.sh: 4 → 5 (adicionado gate-fechar-issue)
+24c0286c Lote 3 T13: Hook barra `gh issue close` e `gh pr create/merge` sem evidência
+fb28aa68 Issue #146: o agente registra erro por comando, e uma trava le a prosa
+b44f129f Fluxo 9: conserto dos 2 críticos — portaria.cjs alinhado com os gates irmãos
+1b18a725 A trava de cwd: tres observacoes que prescreviam o mesmo mecanismo viram codigo (#128)
+56ea03cc Fecha #76: a janela sabe que a ferramenta falta antes de tentar (#116)
+3eae11c6 Fecha #83 (P2): gate de destino — pergunta para onde o arquivo vai antes de deixar escrever (#114)
+34dee33f README coerente com a entrega: a evidencia tem que ser do objeto sobre o qual se afirma
+2ed9cec1 A ponte para Codex e Gemini: GERADA do SKILL.md, e declarando o que nao atravessa
+f3f5ab3f Os gates param de falar do dono do repo para quem instalou
+0539c6c8 /setup: a pasta de dados nasce, e o que incomoda em repo de terceiro pode ser desligado
+9492c707 A jornada passa a medir em Node: nenhuma regra depende mais de Python
+4ff3da28 A regra 8 desacopla do plugin de cliente, e o corte de lacuna para de engolir almoco
+094f56d1 O radar para de comer o prazo: tres pastas por nome, o resto vira numero
+8be6ed74 Os dados do Luis saem do repo publicado: o codigo fica, a pasta e de quem instala
+5216c2b6 v0.49.0: o cache e indexado por VERSAO, e por isso nada de hoje carregava
+d7310af3 Os dados saem do repo para ~/.rainforest, e tres defeitos aparecem no caminho
+e1fd7004 O estado vira versionado, e o prazo de sexta volta a chegar na abertura
+60252094 A esteira de sete estagios, e o /grill vira /brainstorm
+deb1411b A esteira ganha maquina de estados que RECUSA, em vez de pedir por favor
+
+$ git log --all --grep="PreToolUse" --oneline
+f9513d92 Gates de comportamento: S6 barra Issue que cabia no PR, S8 avisa termo recusado (2.23.0) (#772)
+e28d87e3 Memoria do assunto no Agent: nada em auto mode, so do projeto (2.3.3)
+d95a5eff Gates sem ruído: menos bloqueio falso como hook error (2.17.0) (#725)
+537c46b3 fechar-issue aceita Pronto quando e o gate deixa passar a ajuda do gh (2.12.1) (#687)
+0977e400 Gate: barrar matar processo por nome (#517, 1.67.0) (#524)
+397aa5a9 Glossario de dominio por repositorio (GLOSSARIO.md), versao 1.52.0 (#451)
+64d5e301 memoria: injecao pelo assunto no pedido e no subagente (1.49.0) (#437)
+99c5e5b7 Zerar as 12 Issues da revisao bimestral (1.43.0) (#416)
+02d5d99a gate-subagente-sem-gh: nega gh de escrita em subagente (tarefa 1)
+a69e2188 multihost: executar 9/9 sobre a 1.23.15 com prova no Codex real
+bb30eb48 gate-publicacao: padrao sem /g fica fora do laco (#322)
+5ab00e07 baterias de contagem: hook novo gate-busca-raiz
+b714affa gate-busca-raiz: subagente nao varre o disco; perfil pede timeout
+15677c88 portaria: nega Agent despachado de dentro de subagente (agent_id), toggle agente-folha
+25b84a6c pesquisa: confirma ao vivo agent_id/agent_type e disallowedTools (tarefa 1, revisor-folha)
+510150c2 brainstorm: design do invariante de comportamento nas skills de acao
+a8fcfd6f Conclui contraprova do hook e restaura instalacao final 1.13.2
+72e37024 Adiciona gate para exigir forma minima na mensagem de commit
+0101b4f6 Revisar (rodada 1): ponte com timeout 600000 na Bash, README fora da tabela PreToolUse, emenda do design e evidencia (b) da T8
+6a303404 Segunda rodada de revisao: dois consertos tinham efeito colateral que o texto nao dizia
+35778558 Versao 1.5.0: gate que barra pulo de verificacao no git, e o verbo concluido
+3ef40aec Corrigir três defects do gate de publicação e melhorar mensagem de bloqueio
+bcbedd46 Conserta o gate git-verificacao: nove contornos que passavam no criterio velho
+db5f8933 Emenda o criterio da tarefa 2: o gate era contornavel por nove formas
+aeda8e21 Merge tarefa 2 (gate git-verificacao) into fluxo/nao-mente
+dab88b1a Adiciona gate que barra pulo de verificacao no git (tarefa 2, D8-D11)
+24c0286c Lote 3 T13: Hook barra `gh issue close` e `gh pr create/merge` sem evidência
+4a82027e Issue #165: o gate confere o COMMIT, nao so a ferramenta de escrita
+939d6401 Fluxo 9 T2: hook de captura + bateria da catraca + settings.json versionado
+1b18a725 A trava de cwd: tres observacoes que prescreviam o mesmo mecanismo viram codigo (#128)
+6d90d470 Livro: a cegueira do gate nao e "duas listas" — sao tres, e a prova agora e execucao
+56ea03cc Fecha #76: a janela sabe que a ferramenta falta antes de tentar (#116)
+3eae11c6 Fecha #83 (P2): gate de destino — pergunta para onde o arquivo vai antes de deixar escrever (#114)
+e4bfe530 Livro: ChristopherKahler/base nao acopla — reprova em 2, 3 e 5, com peca forte (#91)
+d5261da4 Regua de orcamento de token: medir a abertura antes de comprimir qualquer coisa (#10)
+b1ee59f5 A ponte vira escolha do /setup, e ganha o terceiro alvo: Claude sem o plugin
+2ed9cec1 A ponte para Codex e Gemini: GERADA do SKILL.md, e declarando o que nao atravessa
+d1040e20 README em dia: badge 0.29.0 -> 0.39.0 e a secao que faltava, as travas
+5ad90b23 Arma o gate de staging total (v0.39.0) e fecha o PT vs EN com token real
+7d6e6e70 Arma o gate de worktree: v0.35.0
+4d6a1d7d P2 construido e testado, NAO armado: hooks/gate-worktree.cjs
+3277ee2e P1 do relatorio 2: o veredito da entrega sai das maos do agente
+
+$ git log --all --grep="comandos" --oneline
+8ffe435d Enxerto harness2 e obscura: licao com evidencia, regua com manter, corte que diz quanto saiu (2.20.0) (#759)
+3bb5396d Segmentador lê escape, $'...' e comentário como o shell; duas leituras nos gates (2.17.4) (#741)
+6a144d19 Heredoc: continuação e arquivo executado por outro caminho (2.17.3) (#738)
+d51cc2e6 Troca de conta avisa quando trava e a pasta manual volta (2.13.0) (#695)
+82485f2f Painel enxuto: so o Deixado para depois por padrao (2.3.1)
+00ee990b Colheita das observações: fluxo pulado, pedido de licença e pergunta que a memória responde viram trava (2.1.0) (#621)
+4cfff569 Catraca de mutação lê o placar do vitest (#602, 2.0.3) (#603)
+68c1cbad gate-worktree: HOME redefinido na linha falha fechado (#561, 1.70.1) (#572)
+f0153ecf estado.cjs: escritores do fluxo se excluem (#545, 1.67.9) (#550)
+eb36be92 Versao 1.65.0: executar com camadas, retomada por trailer e painel do fluxo (#512)
+de4220d4 Troca automatica de conta Claude pelo uso e /conta (1.62.0) (#501)
+6b276c32 Gates de repo alheio e de PR em outro repo, e livro anti-slop (1.60.2) (#497)
+368d3829 Portaria e aviso imprimem comandos com aspas simples (#474) (#478)
+1f5007f0 Mods: painel de PR e plugins-em-dia (1.55.0) (#464)
+4d928805 Documentacao do painel: barra, /painel, mapa, desvio e deixado
+aa3abe0e git por wrapper, linha quebrada e Python pelo caminho (revisao 1)
+d0fecce8 Versao 1.32.0: seis travas semeadas do historico
+1509f27b I5 + I6 rodada 2: controle positivo nos 10 gates e caso --max 1
+57538793 Correções I5 e I6: controles positivos e catraca de mutação
+09f052d7 Docs: turno-prometido nasce ligado; linha do corpus na tabela
+192381bd Tarefa 15: Documentar as seis travas mecânicas em docs/travas-mecanicas.md e README.md
+278f766d Integra tarefa 13: replay dos comandos legitimos contra as travas
+4d3c9283 Tarefa 13: replay de corpus comandos contra 10 gates
+f5bebe8c Tarefa 12: fixture curada de 50 comandos legitimos
+4fbddad4 Tarefa 6: corrigir cinco defeitos em varrer.cjs e testa-varrer.sh
+a48fda0a Tarefa 11: corrige teste para capturar mutação de bloqueio
+2d2ed5f4 Tarefa 11: extrair-corpus-comandos.cjs e testes
+cb0fb31b agente-sem-background: conserta achados da revisão 2
+9da26213 Versao 1.22.0: regua selada pelo commit e keep/discard automatico
+73c11d4d Plano: os criterios passam a ser comandos que rodam
+a446e0f7 integra tarefa 2: orcamento --agregado mede o SessionStart inteiro
+55e396a6 orcamento: modo --agregado mede o teto real do SessionStart inteiro (Tarefa 2)
+c06cdb0f Gate de Issue: here-string dirigido a interpretador e script
+2dfa734c Corta as duas catracas caseiras: conferir-mutacao.cjs ja faz isso
+fdfe3464 Fluxo: verificar ok (4/4 criterios no artefato real) + emenda de criterio
+f0e4f46a Conserto de procedência falsa em gate-git-verificacao: caracteres literais em $'...' não marcam escape ANSI-C
+57ef8982 Tarefa 3: gate-fechar-issue — bloquear palavras-chave falsas em português
+3ef40aec Corrigir três defects do gate de publicação e melhorar mensagem de bloqueio
+009c54cd 1.3.0 — quinto gate, guardas medem o repositorio da operacao, backup fora da maquina
+43b0c4fd Lote 3 rodada 4: alvosBash usa o ultimo -C, subshell vira incerto, procuraCLI le $'...' e barra invertida
+6659f5c6 Fluxo 7 T7: documenta recibo.cjs na tabela de scripts do README
+f0cb1c4b Tarefa 6: documentação de segunda opinião — skills/revisar, README, agents/revisor
+685c837b Tarefa 7: Documentação opt-in do conselho no estágio design
+0b91bf65 T2: Implementar Fase 1 — pareceres e falha fechada
+56ea03cc Fecha #76: a janela sabe que a ferramenta falta antes de tentar (#116)
+5eccf346 Fecha #74: a causa raiz era CRLF — o corte por prioridade nunca rodou no FOCO.md (#107)
+fe9e5591 O /relatorio vira /feedback, e nasce o /issue para o erro do repo em que voce esta (#55)
+b4704ff8 O divergir vira grafo em codigo: workflow, conferidor de isolamento e registrador de rodadas (#59)
+b0d17caa Memoria e dados do rainforest saem de dependencia fragil (#22)
+d5261da4 Regua de orcamento de token: medir a abertura antes de comprimir qualquer coisa (#10)
+6dbe53cf As tres costuras da esteira: decisao, opcao morta e creep deixam de evaporar (#9)
+c30165a2 Caminho de projeto entra no setup, e os vigias ganham interruptor
+f3f5ab3f Os gates param de falar do dono do repo para quem instalou
+21e23315 O plugin para de falar com uma pessoa so, e o nome do cliente sai do repo
+5216c2b6 v0.49.0: o cache e indexado por VERSAO, e por isso nada de hoje carregava
+
+$ git log --all --grep="duplicados" --oneline
+f3565ef8 Duplicação mede só o versionável (#323) — enumerar por git ls-files
+f6872939 revisar rodada 7: primeira com 0 bloqueantes; reprovado por 6 menores
+71432185 Emendas revisão 2: T15-T17 (validação tipo, caminho relativo, hash unificado)
+a1cbbe3f Integra T1 da ponte: corpo() e raizDeDados() deduplicados em hooks/lib/ponte-corpo.cjs
+9d06a264 Tarefa 1 da ponte: corpo() e raizDeDados() deduplicados em hooks/lib/ponte-corpo.cjs
+
+$ git log --all --grep="latencia" --oneline
+d32b006a estado: tarefa 11 medida nas duas contas (desvio com toast unico)
+bfc034d2 A captura passa a ser nossa, e a memoria passa a ter projeto (#24)
+
+$ cat <dados>/ideias.jsonl
+(vazio)
+
