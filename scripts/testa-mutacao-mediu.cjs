@@ -31,6 +31,18 @@ caso('erro de shell sem placar nao e prova (continua suspeita)', mediuEFalhou('b
 caso('saida vazia nao e prova', mediuEFalhou('') === false);
 caso('"fail" no meio de uma frase nao e resumo', mediuEFalhou('a funcao fail 3 vezes') === false);
 
+// Issue #14: o resumo final do pytest com failed > 0 e prova de que a bateria mediu.
+caso('pytest "1 failed, 4 passed in 2.31s" e medida', mediuEFalhou('FAILED test_x.py::test_a\n1 failed, 4 passed in 2.31s\n') === true);
+caso('pytest com moldura e xfailed e medida', mediuEFalhou('==== 2 failed, 10 passed, 1 xfailed in 3.10s ====\n') === true);
+caso('pytest "1 failed in 0.50s" e medida', mediuEFalhou('1 failed in 0.50s') === true);
+caso('pytest "3 passed, 1 failed in 1s" (ordem invertida) e medida', mediuEFalhou('3 passed, 1 failed in 1s\n') === true);
+caso('pytest com warnings, errors, skipped e deselected e medida',
+  mediuEFalhou('== 1 failed, 2 passed, 1 skipped, 3 deselected, 2 warnings, 1 error in 4.20s ==') === true);
+caso('pytest "0 failed ... in 1s" nao e prova', mediuEFalhou('0 failed, 5 passed in 1s') === false);
+caso('pytest so com erro de coleta ("1 error in 0.4s") nao e prova', mediuEFalhou('==== 1 error in 0.4s ====') === false);
+caso('"1 failed" sem "in Ns" no fim nao e resumo', mediuEFalhou('1 failed, 4 passed\n') === false);
+caso('"failed" em frase solta nao e resumo', mediuEFalhou('the job 2 failed in production yesterday') === false);
+
 // Ponta a ponta: a catraca real numa caixa.
 {
   const cx = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mutacao-mediu-')));

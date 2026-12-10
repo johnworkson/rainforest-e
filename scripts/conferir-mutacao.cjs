@@ -768,7 +768,14 @@ function mediuEFalhou(saida) {
   if (!saida) return false;
   const placar = extrairPlacar(saida);
   if (placar && placar.falhou > 0) return true;
-  return /^\s*(?:#|ℹ)\s*fail\s+[1-9]\d*\s*$/m.test(saida);
+  if (/^\s*(?:#|ℹ)\s*fail\s+[1-9]\d*\s*$/m.test(saida)) return true;
+  // Issue #14: linha final do pytest (`==== 1 failed, 4 passed in 2.31s ====`), segmentos em
+  // qualquer ordem, com `in <n>s` no fim; conta so se houver `failed` > 0 (erro de coleta nao).
+  const PYTEST = /^\s*=*\s*(\d+ (?:failed|passed|skipped|deselected|xfailed|xpassed|warnings?|errors?|rerun)(?:, \d+ (?:failed|passed|skipped|deselected|xfailed|xpassed|warnings?|errors?|rerun))*) in \d+(?:\.\d+)?s(?: \([\d:]+\))?\s*=*\s*$/gm;
+  for (const m of saida.matchAll(PYTEST)) {
+    if (/(?:^|, )[1-9]\d* failed\b/.test(m[1])) return true;
+  }
+  return false;
 }
 
 // A palavra da falha nas formas do repo: `falhou`, `falha`, `falhas`, `falha(s)`.

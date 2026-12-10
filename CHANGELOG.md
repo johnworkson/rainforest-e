@@ -10,6 +10,13 @@ que existe delas é o commit de release (`git log --grep="^Versao "`), e reescre
 29 releases de memória produziria nota bonita e errada. Versão nova daqui em diante
 entra aqui no mesmo commit que sobe o `version` do `plugin.json`.
 
+## 2.27.2-e2 — 2026-12-10 (fork rainforest-e)
+
+Issue #14: em baterias `pytest`, a catraca de mutação pulava mutações legítimas como corte de shell.
+
+- **A linha final do `pytest` com falha prova que a bateria mediu.** `mediuEFalhou` (`scripts/conferir-mutacao.cjs`) reconhecia o placar do repo, do libtest, do vitest e do `node --test`, mas não o do `pytest`; ali a decisão ficava só no tempo (pós-mutação abaixo de 10% do baseline), e sob carga o baseline frio fica lento. Num plano de 50 tarefas, cada rodada de `conferir-fluxo.cjs mutacoes` pulava tarefas diferentes, que isoladas saíam `bateria VERMELHA ... confirmada em duas rodadas`. Agora `1 failed, 4 passed in 2.31s`, `==== 2 failed, 10 passed, 1 xfailed in 3.10s ====` e `3 passed, 1 failed in 1s` (segmentos em qualquer ordem, com warnings, errors, skipped, deselected) contam como medida. Não contam: `0 failed`, erro de coleta sem `failed` (`1 error in 0.4s`) e linha sem `in <n>s` no fim. O `extrairPlacar`, que alimenta a guarda de colapso, não muda.
+- **O `conferir-versao` compara o sufixo `-eN` do fork.** Antes só olhava `major.minor.patch`, e `2.27.2-e2` empatava com `2.27.2-e1`: a CI recusava o bump legítimo do fork. Agora o N entra como quarto componente numérico (`-e10` supera `-e9`; sem sufixo vale 0).
+
 ## 2.27.2-e1 — 2026-12-09 (fork rainforest-e)
 
 Merge do original `luisfmontes/rainforest-mind` 2.27.2 no fork (que estava na 2.3.3). Tudo o que o original publicou da 2.3.1 à 2.27.2 (seções abaixo) passa a valer aqui, mais o que o fork já tinha.
