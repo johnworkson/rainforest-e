@@ -65,8 +65,12 @@ function arg(nome) {
   return process.argv[i + 1];
 }
 
+// #731: o padrão do Node é 1 MiB. Diff de entrega com arquivo grande (um .glb de 2 MB) passava
+// disso, o spawnSync cortava com ENOBUFS e status null, e a integração recusava em 'diff'.
+const MAX_BUFFER_GIT = 1024 * 1024 * 1024;
+
 function git(args, cwd = CWD) {
-  return spawnSync(GIT, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+  return spawnSync(GIT, args, { cwd, encoding: 'utf8', stdio: 'pipe', maxBuffer: MAX_BUFFER_GIT });
 }
 
 function saidaGit(args, cwd = CWD) {
@@ -100,16 +104,18 @@ function desfazer(trazidos, topo) {
 }
 
 // Commit da branch do fluxo, feito DEPOIS da base do briefing, que já carrega o trailer
-// desta tarefa, ou null. Só depois da base: um redespacho da mesma tarefa no laço nasce do
-// HEAD novo, e o commit da integração anterior fica antes da base dele.
-function commitDaTarefa(slug, numero, base, topo) {
+// desta tarefa, em ordem do mais novo para o mais antigo (lista vazia quando nenhum casa).
+// Só depois da base: um redespacho da mesma tarefa no laço nasce do HEAD novo, e o commit da
+// integração anterior fica antes da base dele.
+function commitsDaTarefa(slug, numero, base, topo) {
+  const achados = [];
   const log = saidaGit(['log', '--format=%H %(trailers:key=Rainforest-Tarefa,valueonly,separator=%x2C)', `${base}..HEAD`], topo);
-  if (!log) return null;
+  if (!log) return achados;
   for (const linha of log.split(/\r?\n/)) {
     const [hash, valores = ''] = linha.split(' ');
-    if (valores.split(',').map((v) => v.trim()).includes(`${slug}#${numero}`)) return hash;
+    if (valores.split(',').map((v) => v.trim()).includes(`${slug}#${numero}`)) achados.push(hash);
   }
-  return null;
+  return achados;
 }
 
 // Lê o estado pelo mesmo caminho que o estado.cjs usa (RFM_ESTADO_ROOT, depois CLAUDE_PROJECT_DIR).
@@ -149,6 +155,8 @@ function main() {
     console.error(`RECUSADO: ${passo}`);
     if (res && res.stdout) process.stderr.write(res.stdout);
     if (res && res.stderr) process.stderr.write(res.stderr);
+    if (res && res.error) process.stderr.write(`erro do processo: ${res.error.code || ''} ${res.error.message}
+`);
     console.log(JSON.stringify({ tarefa: numero, resultado: 'recusado', passo, commit: null }));
     process.exit(2);
   };
@@ -165,7 +173,11 @@ function main() {
   // Retomada vem antes da checagem do worktree: depois de um 69 no marcar, o worktree do
   // agente pode já ter sido removido à mão.
   let agenteHead = null;
-  let hash = commitDaTarefa(slug, numero, base, topo);
+  const achados = commitsDaTarefa(slug, numero, base, topo);
+  if (achados.length > 1) {
+    recusar('duplicada', { stderr: `tarefa ${numero} integrada mais de uma vez depois da base (duplicada): ${achados.join(', ')}\n` });
+  }
+  let hash = achados[0] || null;
   if (hash) {
     // O trailer sozinho não prova que ESTE trabalho do agente entrou (base velha, fluxo
     // rebaseado). Com o worktree presente, o diff do agente tem de já estar no HEAD; se não

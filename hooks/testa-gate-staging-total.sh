@@ -550,5 +550,396 @@ gate "via PowerShell: iex como argumento do Select-String passa (#456, controle)
 gate "via PowerShell: GIT.EXE status passa (#456, controle)"                0 "$(p 'GIT.EXE status --porcelain')"
 
 echo
+echo "== gates-sem-ruido D6: script não-shell escrito por heredoc =="
+# O corpo grava um .cjs/.py e o proprio comando o executa com node/python. O
+# gate lia o corpo como texto: `git` dentro de string JS barrava. A contrabarra
+# da regex vem de printf, nao de heredoc (contrabarra some em heredoc de teste).
+hd() { printf '%s\n' "$@"; }
+BS=$(printf '\\')
+RX="const m=s.match(/([a-z0-9-]+${BS}.(cjs|cmd))/i);"
+gate "heredoc citado com regex gravado em .cjs e executado por node PASSA (D6)" 0 "$(b "$(hd "cat > t.cjs <<'EOF'" "$RX" "EOF" "node t.cjs")")"
+gate "o mesmo corpo gravado em .py e executado por python PASSA (D6)"            0 "$(b "$(hd "cat > t.py <<'EOF'" "$RX" "EOF" "python t.py")")"
+gate "corpo JS com execSync('git status') executado por node PASSA (D6)"        0 "$(b "$(hd "cat > t.cjs <<'EOF'" "execSync('git status');" "EOF" "node t.cjs")")"
+gate "corpo JS com 'digit add -A' em string executado por node PASSA (D6)"       0 "$(b "$(hd "cat > t.cjs <<'EOF'" "console.log('digit add -A');" "EOF" "node t.cjs")")"
+gate "corpo JS com execSync('git add -A') executado por node BARRA (D6)"         2 "$(b "$(hd "cat > t.cjs <<'EOF'" "execSync('git add -A');" "EOF" "node t.cjs")")"
+gate "corpo py com os.system(\"git commit -am x\") executado por python3 BARRA (D6)" 2 "$(b "$(hd "cat > t.py <<'EOF'" 'os.system("git commit -am x")' "EOF" "python3 t.py")")"
+gate "o MESMO corpo do regex executado por bash t.cjs BARRA (D6, shell segue inteiro)" 2 "$(b "$(hd "cat > t.cjs <<'EOF'" "$RX" "EOF" "bash t.cjs")")"
+gate "o MESMO corpo do regex executado por ./t.cjs BARRA (D6)"                  2 "$(b "$(hd "cat > t.cjs <<'EOF'" "$RX" "EOF" "chmod +x t.cjs && ./t.cjs")")"
+gate "corpo do regex executado por node t.cjs; bash t.cjs BARRA (D6)"           2 "$(b "$(hd "cat > t.cjs <<'EOF'" "$RX" "EOF" "node t.cjs; bash t.cjs")")"
+gate "heredoc SEM aspas com \$(git add -A) executado por node BARRA (D6)"        2 "$(b "$(hd "cat > t.cjs <<EOF" '$(git add -A)' "EOF" "node t.cjs")")"
+
+echo "== rodada 17 (#724, #722): continuacao, stdin, copia, lista e operador colado =="
+gate "#724 continuacao esconde git add -A barra"       2 "$(b "$(hd "cat <<'A' \\" "> /dev/null; git add -A" "x" "A")")"
+gate "#724 continuacao com corpo de dado passa"         0 "$(b "$(hd "cat <<'A' \\" "> nota.md" "git add -A" "A")")"
+# D7: operador colado ao nome do arquivo.
+gate "operador colado: bash t.sh; true barra"           2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash t.sh; true")")"
+gate "operador colado: bash t.sh;true barra"            2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash t.sh;true")")"
+gate "digito so e descritor no comeco: bash t2>log barra" 2 "$(b "$(hd "cat > t2 <<'EOF'" "git add -A" "EOF" "bash t2>log")")"
+# D2/D4: stdin, pipe de cat e redirecionamento antes do alvo.
+gate "#722 sh < t.cjs barra"                            2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "sh < t.cjs")")"
+gate "#722 sh <t.cjs colado barra"                      2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "sh <t.cjs")")"
+gate "#722 < t.cjs sh barra"                            2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "< t.cjs sh")")"
+gate "#722 sh 2>&1 < t.cjs barra"                       2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "sh 2>&1 < t.cjs")")"
+gate "#722 sudo sh < t.cjs barra"                       2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "sudo sh < t.cjs")")"
+gate "#722 cat t.cjs | sh barra"                        2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "cat t.cjs | sh")")"
+gate "#722 node t.cjs; sh < t.cjs barra"                2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "node t.cjs; sh < t.cjs")")"
+gate "bash 2>&1 t.sh barra"                             2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash 2>&1 t.sh")")"
+gate "bash 2>/dev/null t.sh barra"                      2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash 2>/dev/null t.sh")")"
+gate "cat < t.cjs | sh barra (revisao de seguranca)"    2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "cat < t.cjs | sh")")"
+gate "sh -s arg < t.cjs barra (revisao de seguranca)"   2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "sh -s arg < t.cjs")")"
+gate "bash /dev/stdin < t.sh barra (revisao de seguranca)" 2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash /dev/stdin < t.sh")")"
+gate "node - arg < t.cjs barra (revisao de seguranca)"  2 "$(b "$(hd "cat > t.cjs <<'EOF'" "execSync('git add -A')" "EOF" "node - arg < t.cjs")")"
+gate "python -s script.py < dados.txt passa"            0 "$(b "$(hd "cat > dados.txt <<'EOF'" "git add -A" "EOF" "python -s script.py < dados.txt")")"
+gate "python script.py < dados.txt passa"               0 "$(b "$(hd "cat > dados.txt <<'EOF'" "git add -A" "EOF" "python script.py < dados.txt")")"
+gate "cat dados.txt | node x.js passa"                  0 "$(b "$(hd "cat > dados.txt <<'EOF'" "git add -A" "EOF" "cat dados.txt | node x.js")")"
+gate "sh x.sh < dados.txt passa"                        0 "$(b "$(hd "cat > dados.txt <<'EOF'" "git add -A" "EOF" "sh x.sh < dados.txt")")"
+# D8: executor na propria linha do heredoc.
+gate "D8 node na linha do heredoc barra"                2 "$(b "$(hd "cat > t.cjs <<'EOF' && node t.cjs" "execSync('git add -A')" "EOF")")"
+gate "D8 gh --body-file na linha do heredoc passa"      0 "$(b "$(hd "cat > n.md <<'EOF' && gh issue create --title t --body-file n.md" "git add -A" "EOF")")"
+# D3: copia e renomeacao.
+gate "#722 cp t.cjs x.sh && bash x.sh barra"            2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "cp t.cjs x.sh && bash x.sh")")"
+gate "#722 cat t.cjs > x.sh && bash x.sh barra"         2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "cat t.cjs > x.sh && bash x.sh")")"
+gate "#722 cp t.cjs a; mv a b.sh; bash b.sh barra"      2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "cp t.cjs a; mv a b.sh; bash b.sh")")"
+gate "#722 node t.cjs; cp t.cjs x.sh; bash x.sh barra"  2 "$(b "$(hd "cat > t.cjs <<'EOF'" "git add -A" "EOF" "node t.cjs; cp t.cjs x.sh; bash x.sh")")"
+gate "D8 cp na linha do heredoc e bash depois barra"    2 "$(b "$(hd "cat > t.cjs <<'EOF' && cp t.cjs x.sh" "git add -A" "EOF" "bash x.sh")")"
+gate "cp nota.md copia.md passa"                        0 "$(b "$(hd "cat > nota.md <<'EOF'" "git add -A" "EOF" "cp nota.md copia.md")")"
+# D5: comando em lista de strings.
+gate "#722 spawnSync('git',['add','-A']) executado por node barra" 2 "$(b "$(hd "cat > t.cjs <<'EOF'" "require('child_process').spawnSync('git',['add','-A'])" "EOF" "node t.cjs")")"
+gate "#722 subprocess.run([\"git\", \"add\", \"-A\"]) executado por python barra" 2 "$(b "$(hd "cat > t.py <<'EOF'" 'subprocess.run(["git", "add", "-A"])' "EOF" "python t.py")")"
+gate "lista em varias linhas executada por node barra"  2 "$(b "$(hd "cat > t.cjs <<'EOF'" "spawnSync('git', [" "  'add', '-A'])" "EOF" "node t.cjs")")"
+gate "spawnSync('git',['status']) executado por node passa" 0 "$(b "$(hd "cat > t.cjs <<'EOF'" "require('child_process').spawnSync('git',['status'])" "EOF" "node t.cjs")")"
+# Revisao 1: flag com valor, pipe encadeado, caminho, -c, tee, git.exe, '-' de dado.
+gate "R1 bash -o pipefail < t.sh barra"                 2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -o pipefail < t.sh")")"
+gate "R1 bash -O extglob t.sh barra"                    2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -O extglob t.sh")")"
+gate "R1 python -W ignore t.py barra"                   2 "$(b "$(hd "cat > t.py <<'EOF'" "os.system('git add -A')" "EOF" "python -W ignore t.py")")"
+gate "R1 cat < t.sh > x.sh; bash x.sh barra"            2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "cat < t.sh > x.sh; bash x.sh")")"
+gate "R1 cat t.sh | head -n 5 | bash barra"             2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "cat t.sh | head -n 5 | bash")")"
+gate "R1 cat t.sh | { sh; } barra"                      2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "cat t.sh | { sh; }")")"
+gate "R1 sed s/z/y/ t.sh | bash barra"                  2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "sed s/z/y/ t.sh | bash")")"
+gate "R1 \$PWD/t.sh barra"                              2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" 'chmod +x t.sh; $PWD/t.sh')")"
+gate "R1 ../t.sh barra"                                 2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "mkdir d; cd d; ../t.sh")")"
+gate "R1 bash -c 'bash t.sh' barra"                     2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c 'bash t.sh'")")"
+gate "R1 tee t.sh <<EOF > /dev/null barra"              2 "$(b "$(hd "tee t.sh <<'EOF' > /dev/null" "git add -A" "EOF" "bash t.sh")")"
+gate "R1 cat>t.sh<<EOF barra"                           2 "$(b "$(hd "cat>t.sh<<'EOF'" "git add -A" "EOF" "bash t.sh")")"
+gate "R1 cat >| t.sh barra"                             2 "$(b "$(hd "cat >| t.sh <<'EOF'" "git add -A" "EOF" "bash t.sh")")"
+gate "R1 spawnSync('git.exe',...) barra"                2 "$(b "$(hd "cat > t.cjs <<'EOF'" "spawnSync('git.exe',['add','-A'])" "EOF" "node t.cjs")")"
+gate "R1 spawnSync('git', /*x*/ [...]) barra"           2 "$(b "$(hd "cat > t.cjs <<'EOF'" "spawnSync('git', /*x*/ ['add','-A'])" "EOF" "node t.cjs")")"
+gate "R1 Deno.Command('git',{args:[...]}) barra"        2 "$(b "$(hd "cat > t.ts <<'EOF'" "new Deno.Command('git',{args:['add','-A']})" "EOF" "deno run t.ts")")"
+gate "R1 cat d.txt | node tool.cjs - passa"            0 "$(b "$(hd "cat > d.txt <<'EOF'" "git add -A" "EOF" "cat d.txt | node tool.cjs -")")"
+gate "R1 python3 tool.py - < d.txt passa"               0 "$(b "$(hd "cat > d.txt <<'EOF'" "git add -A" "EOF" "python3 tool.py - < d.txt")")"
+# Revisao 1, preexistentes da lib: linha logica de verdade e << que nao e operador.
+gate "R1 contrabarra escapada fecha a linha barra"      2 "$(b "$(hd "cat <<'A' \\\\" "A" "git add -A" "A")")"
+gate "R1 contrabarra em comentario nao continua barra"  2 "$(b "$(hd "cat <<'A' # c \\" "A" "git add -A" "A")")"
+gate "R1 aspa multilinha na abertura barra"             2 "$(b "$(hd "cat <<'A' \"x" "\" ; git add -A" "corpo" "A")")"
+gate "R1 \${x:-<<'A'} nao abre heredoc barra"           2 "$(b "$(hd "echo \${x:-<<'A'}" "git add -A" "A")")"
+gate "R2 controle: \${x:-\"}\"<<'A'} barra"              2 "$(b "$(hd "echo \${x:-\"}\"<<'A'}" "git add -A" "A")")"
+gate "R2 find -exec ./t.sh barra"                       2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "find . -name x -exec ./t.sh ;")")"
+gate "R2 xargs ../t.sh barra"                           2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "echo | xargs ../t.sh")")"
+gate "R1 (true)#<<'A' e comentario barra"               2 "$(b "$(hd "(true)#<<'A'" "git add -A" "A")")"
+gate "R1 node - <<'A' com execSync barra"               2 "$(b "$(hd "node - <<'A'" "require('child_process').execSync('git add -A')" "A")")"
+gate "R1 python - <<'A' com os.system barra"            2 "$(b "$(hd "python - <<'A'" "import os; os.system('git add -A')" "A")")"
+gate "R1 node - <<'A' com regex sem git passa"          0 "$(b "$(hd "node - <<'A'" "$RX" "A")")"
+gate "R1 python script.py <<'A' com dado passa"         0 "$(b "$(hd "python script.py <<'A'" "texto" "A")")"
+# Revisao 2: texto de -c/eval com operador dentro e tokenizado antes do corte por
+# operador; e -c so e texto de comando depois de um shell.
+gate "R2b bash -c 'cd . && bash t.sh' barra"             2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c 'cd . && bash t.sh'")")"
+gate "R2b eval 'true; bash t.sh' barra"                  2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "eval 'true; bash t.sh'")")"
+gate "R2b sudo sh -ec 'true | bash t.sh' barra"          2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "sudo sh -ec 'true | bash t.sh'")")"
+gate "R2b grep -c 'bash t.sh' log.txt passa"             0 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "grep -c 'bash t.sh' log.txt")")"
+gate "R2b su -c 'cd . && bash t.sh' root barra"         2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "su -c 'cd . && bash t.sh' root")")"
+gate "R2b fish -c 'true; bash t.sh' barra"              2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "fish -c 'true; bash t.sh'")")"
+gate "R2b git -c 'alias.x=!bash t.sh' x barra"          2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "git -c 'alias.x=!bash t.sh' x")")"
+gate "R2b git bisect run sh -c '...; bash t.sh' barra"  2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "git bisect run sh -c 'true; bash t.sh'")")"
+gate "R2b bash -c 'X=y sh < t.sh' barra"                2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c 'X=y sh < t.sh'")")"
+gate "R2b eval 'X=y sh < t.sh' barra"                   2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "eval 'X=y sh < t.sh'")")"
+gate "R2b su grep -c 'bash t.sh' barra"               2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "su grep -c 'true; bash t.sh'")")"
+# Revisao 3: texto de -c/eval sem espaco, opcao entre -c e o texto, palavra reservada
+# antes do executor, e o ramo de $'...' dentro de ${...}.
+gate "R3b bash -c 'sh<t.sh' barra"                      2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c 'sh<t.sh'")")"
+gate "R3b eval 'sh<t.sh;true' barra"                    2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "eval 'sh<t.sh;true'")")"
+gate "R3b bash -c -e 'bash t.sh' barra"                 2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c -e 'bash t.sh'")")"
+gate "R3b bash -c -- 'bash t.sh' barra"                 2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c -- 'bash t.sh'")")"
+gate "R3b bash -c -o pipefail 'bash t.sh' barra"       2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c -o pipefail 'bash t.sh'")")"
+gate "R3b bash -c +O extglob 'sh<t.sh' barra"           2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "bash -c +O extglob 'sh<t.sh'")")"
+gate "R3b eval -- 'bash t.sh' barra"                  2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "eval -- 'bash t.sh'")")"
+gate "R3b if true; then sh < t.sh; fi barra"            2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "if true; then sh < t.sh; fi")")"
+gate "R3b for i in 1; do sh < t.sh; done barra"         2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "for i in 1; do sh < t.sh; done")")"
+gate "R3b ! sh < t.sh barra"                            2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "! sh < t.sh")")"
+gate "R3b then cp t.sh x.sh && bash x.sh barra"         2 "$(b "$(hd "cat > t.sh <<'EOF'" "git add -A" "EOF" "if true; then cp t.sh x.sh && bash x.sh; fi")")"
+gate "R3b controle: then git commit -F m.txt passa"     0 "$(b "$(hd "cat > m.txt <<'EOF'" "git add -A" "EOF" "if true; then git commit -F m.txt; fi")")"
+gate "R3b controle: \${x:-\$'\\''}<<'A' e heredoc passa" 0 "$(b "$(hd "echo \${x:-\$'\\''}<<'A'" "git add -A" "A")")"
+# No gate o segmentador (#736) esconde a diferenca; a lib e medida direto: dentro de
+# ${...}, $'\'' e ANSI-C e o << depois e heredoc de verdade (posicao 16).
+pos_ansi="$(node -e "const h=require(process.argv[1]);const c=process.argv[2];process.stdout.write(JSON.stringify(h.posicoesDeOperadorHeredoc(c)))" "$SRC/hooks/lib/heredoc.cjs" "echo \${x:-\$'\\''}<<'A'")"
+if [ "$pos_ansi" = "[16]" ]; then ok=$((ok+1)); echo "  ok   R3b lib: \$'...' dentro de \${...} e ANSI-C ($pos_ansi)"
+else falhou=$((falhou+1)); echo "  FALHA R3b lib: \$'...' dentro de \${...} e ANSI-C: esperava [16], veio $pos_ansi"; fi
+
+echo "== rodada 18 (#736): escape, \$'...' e comentario no segmentador =="
+# D1: escape e $'...' do bash. Cada "barra" abaixo sai 0 na base e o bash roda a linha escondida.
+gate "#736 \$'\\' engole o heredoc barra"                2 "$(b "$(hd "echo \$'${BS}' <<'A''" "git add -A" "A")")"
+gate "#736 \$'\\' dentro de \${} barra"                   2 "$(b "$(hd "echo \${x:-\$'${BS}'}<<${BS}'A${BS}''}" "git add -A" "A")")"
+gate "escape fora de aspas: echo \\' ; git add -A barra" 2 "$(b "echo ${BS}' ; git add -A")"
+gate "controle: echo \\\$'a\\'; git add -A barra"         2 "$(b "echo ${BS}\$'a${BS}'; git add -A")"
+gate "controle: echo \"\$'\"; git add -A barra"           2 "$(b "echo \"\$'\"; git add -A")"
+gate "controle: echo 'a; git add -A' passa"              0 "$(b "echo 'a; git add -A'")"
+gate "controle: echo \$'a; git add -A' passa"            0 "$(b "echo \$'a; git add -A'")"
+gate "falso positivo da base, de volta pela D4: echo \$'a\\'; git add -A' barra" 2 "$(b "echo \$'a${BS}'; git add -A'")"
+gate "falso positivo da base, de volta pela D4: echo \"a\\\"; git add -A\" barra" 2 "$(b "echo \"a${BS}\"; git add -A ; echo b\"")"
+# D2: comentario e continuacao de linha.
+gate "comentario com aspa: echo hi # don't barra"        2 "$(b "$(hd "echo hi # don't" "git add -A")")"
+gate "comentario com aspa dupla barra"                   2 "$(b "$(hd 'echo hi # say "x' "git add -A")")"
+gate "comentario com contrabarra no fim barra"           2 "$(b "$(hd "echo hi #x${BS}" "git add -A")")"
+gate "bash -c com comentario e aspa barra"               2 "$(b "$(hd "bash -c \"echo hi # don't" "git add -A\"")")"
+gate "controle: echo a#b'; git add -A' passa"            0 "$(b "echo a#b'; git add -A'")"
+gate "controle: echo \$#'; git add -A' passa"            0 "$(b "echo \$#'; git add -A'")"
+gate "controle: git add a.txt # sem -A barra"            2 "$(b "git add a.txt # sem -A")"
+gate "controle: git status # add -A' x passa"            0 "$(b "git status # add -A' x")"
+# D3: o dialeto chega ao segmentador.
+gate "PowerShell comentario com aspa barra"              2 "$(p "$(hd "echo hi # don't" "git add -A")")"
+gate "PowerShell crase escapa a aspa barra"              2 "$(p "echo \`'; git add -A")"
+gate "PowerShell \$'a\\' nao e aspa barra"                2 "$(p "echo \$'a${BS}'; git add -A")"
+gate "PowerShell bash -c com aspa dobrada barra"         2 "$(p "bash -c 'echo ${BS}''; git add -A'")"
+gate "pwsh -Command com crase pelo bash barra"           2 "$(b "pwsh -Command \"echo ${BS}\`'; git add -A\"")"
+gate "falso positivo da base, de volta pela D4: PowerShell \"a\`\"; ...\" barra" 2 "$(p "echo \"a\`\"; git add -A\"")"
+gate "falso positivo da base, de volta pela D4: cmd /c \"echo a\\\" & ...\" barra" 2 "$(b "cmd /c \"echo a${BS}\" & git add -A\"")"
+# Revisao de seguranca do commit 8ffea4b2 (D2 emendada): # que o shell nao le como comentario.
+gate "PowerShell <# #> fecha no #> barra"                2 "$(p "echo <# x #>; git add -A")"
+gate "PowerShell <# #> em duas linhas barra"             2 "$(p "$(hd "echo hi <# a" "b #>; git add -A")")"
+gate "# dentro de crase nao passa da crase barra"        2 "$(b "echo \`echo #\`; git add -A")"
+gate "# dentro de \${} nao passa da chave barra"          2 "$(b "echo \${x:-a #}; git add -A")"
+gate "PowerShell # dentro de \${} barra"                  2 "$(p "echo \${a #}; git add -A")"
+gate "\$(true)# e meio de palavra barra"                  2 "$(b "echo \$(true)#; git add -A")"
+gate "<(true)# e meio de palavra barra"                  2 "$(b "cat <(true)#; git add -A")"
+gate "continuacao antes do # junta a palavra barra"      2 "$(b "$(hd "echo a${BS}" "#x; git add -A")")"
+gate "controle: PowerShell <# git add -A #> passa"       0 "$(p "echo <# git add -A #> hi")"
+# Revisao de seguranca do commit a0b55385: $$ e o PID, e crase ou ${ incertos deixam o # neutro.
+gate "\$\${ e PID e chave literal: # comenta barra"       2 "$(b "$(hd "echo \$\${ # don't" "git add -A")")"
+gate "\$\$' e PID e aspa simples barra"                  2 "$(b "echo \$\$'a${BS}'; git add -A #'")"
+gate "crase solta no corpo de bash <<EOF barra"          2 "$(b "$(hd "bash <<'EOF'" "\`" "EOF" "echo hi # don't" "git add -A")")"
+gate "falso positivo da base, de volta pela D4: \$\$\$'a\\'; git add -A' barra" 2 "$(b "echo \$\$\$'a${BS}'; git add -A'")"
+# Revisao de seguranca do commit bcd7e602: leitura exata de # em ${} e em crase; neutro so na incerteza.
+gate "# em \${} e literal: aspa depois conta e passa"     0 "$(b "echo \${x:-#}'; git add -A; '")"
+gate "# em crase fecha na crase: aspa depois conta e passa" 0 "$(b "echo \`echo #\`'; git add -A; '")"
+gate "aspa dentro de \${} com # protege a chave barra"    2 "$(b "echo \${x:-# '}'}; git add -A")"
+gate "crase em duas linhas com # barra"                  2 "$(b "$(hd "echo \`echo" "# x \`; git add -A")")"
+gate "aspa no comentario dentro de crase barra"          2 "$(b "echo \`echo # a'\`; git add -A")"
+# Revisao de seguranca do commit 6f2abe19: aninhamento em pilha, crase escapada e aspa aberta no fim.
+gate "crase escapada nao fecha o comentario na crase barra" 2 "$(b "echo \`echo # ${BS}\`'\`; git add -A")"
+gate "crase dentro de \${} manda no # barra"              2 "$(b "echo \${x:-\`echo # '\`}; git add -A")"
+gate "aspa aberta no fim: o texto depois dela e analisado barra" 2 "$(b "echo \"a${BS}${BS}${BS}\"; git add -A")"
+# Revisao de seguranca do commit 8a5bdc2c: a crase fecha o que abriu depois dela.
+gate "crase fecha o \$( aberto dentro dela barra"         2 "$(b "echo \`echo \$(echo # \`; git add -A")"
+gate "crase fecha o \${ aberto dentro dela barra"         2 "$(b "echo \`echo \${x:-# \`; git add -A")"
+# Revisao do fluxo (revisor, rodada 18): redirecionamento antes do comando, espaco do bash, aritmetica, <# no meio.
+gate "<<\\; antes do comando barra"                       2 "$(b "<<${BS}; git add -A")"
+gate "<<EOF\\; antes do comando barra"                    2 "$(b "<<EOF${BS}; git add -A")"
+gate "2>\\; antes do comando barra"                       2 "$(b "2>${BS}; git add -A")"
+gate ">out\\; antes do comando barra"                     2 "$(b ">out${BS}; git add -A")"
+gate "<< \\; com espaco antes do comando barra"           2 "$(b "<< ${BS}; git add -A")"
+gate ">out\\& antes do comando barra"                     2 "$(b ">out${BS}& git add -A")"
+gate "<<\\; antes de git add . barra"                     2 "$(b "<<${BS}; git add .")"
+gate "CR antes do # nao abre comentario barra"           2 "$(b "echo a$(printf '\r')# x; git add -A")"
+gate "NBSP antes do # nao abre comentario barra"         2 "$(b "echo a$(printf '\302\240')# x; git add -A")"
+gate "# em \$(( )) e literal barra"                       2 "$(b "echo \$((1 # x)) | git add -A")"
+gate "# em \$(( )) sem fechar a linha barra"              2 "$(b "echo \$((1 #)) | cat; git add -A")"
+gate "# em (( )) e literal barra"                        2 "$(b "(( 1 # x )); git add -A")"
+gate "PowerShell <# no meio da palavra nao abre barra"   2 "$(p "echo a<#; git add -A")"
+gate "PowerShell x<# no meio da palavra nao abre barra"  2 "$(p "Write-Output x<# ; git add -A")"
+gate "controle: find -exec {} \\; passa"                  0 "$(b "find . -name x -exec echo {} ${BS};")"
+gate "controle: find -exec {} \\; -print passa"           0 "$(b "find . -name x -exec grep -l y {} ${BS}; -print")"
+gate "controle: \$((1+2)); git status passa"              0 "$(b "echo \$((1+2)); git status")"
+gate "controle: (( x = 1 )); git status passa"           0 "$(b "(( x = 1 )); git status")"
+gate "controle: >out\\ b passa"                           0 "$(b "echo a >out${BS} b")"
+# Revisao de seguranca do commit bf7dfb13: alvo de redirecionamento com espaco, espaco do PowerShell.
+gate "> \"a b\"\\; antes do comando barra"                  2 "$(b "> \"a b\"${BS}; git add -A")"
+gate ">\$(echo a b)\\; antes do comando barra"             2 "$(b ">\$(echo a b)${BS}; git add -A")"
+gate "PowerShell NBSP antes do # abre comentario barra"  2 "$(p "$(hd "echo a$(printf '\302\240')# don't" "git add -A" "echo 'x'")")"
+gate "PowerShell FF antes do # abre comentario barra"    2 "$(p "$(hd "echo a$(printf '\f')# don't" "git add -A" "echo 'x'")")"
+# D4 (revisor, segunda volta): duas leituras, uma decisao. Formas que so a leitura antiga barra.
+gate ">o\\( antes do comando barra"                       2 "$(b ">o${BS}( git add -A")"
+gate ">o\\) antes do comando barra"                       2 "$(b ">o${BS}) git add -A")"
+gate ">\\{ antes do comando barra"                        2 "$(b ">${BS}{ git add -A")"
+gate "<<\\{ antes do comando barra"                       2 "$(b "<<${BS}{ git add -A")"
+gate "<<\\( antes do comando barra"                       2 "$(b "<<${BS}( git add -A")"
+gate "\\|& manda o git em segundo plano barra"            2 "$(b "echo a ${BS}|& git add -A")"
+gate "PowerShell crase escapa so o CR do CRLF barra"     2 "$(p "$(printf 'echo a`\r\ngit add -A')")"
+gate "17 escapes depois de > nao estouram a pilha barra" 2 "$(b "$(printf 'echo >a \\; x %.0s' $(seq 17)); git add -A")"
+# D4 (revisor, terceira volta): a leitura antiga chama o segmentador sem o PowerShell,
+# como a base; com ele, {1,2} vira fronteira e o -a fica noutro segmento.
+gate "PowerShell git commit -m {1,2} -a barra"           2 "$(p "git commit -m {1,2} -a")"
+gate "PowerShell git add {1,2} -A barra"                 2 "$(p "git add {1,2} -A")"
+gate "PowerShell & git commit -m {1,2} -a barra"         2 "$(p "& git commit -m {1,2} -a")"
+gate "pwsh -Command com git commit -m {1,2} -a barra"    2 "$(b "pwsh -Command \"git commit -m {1,2} -a\"")"
+gate "powershell -Command com git add {1,2} -u barra"    2 "$(b "powershell -Command 'git add {1,2} -u'")"
+
+# D4, propriedade: o que a base de antes do #736 (e9d2b14e) barra, o head barra, e o
+# head nunca sai 1 (exit 1 nao bloqueia). Amostra com semente fixa, gates
+# gate-staging-total e gate-mensagem-commit, ferramentas Bash e PowerShell. O CI
+# faz checkout com fetch-depth: 0, entao o commit da base existe; sem ele, falha.
+echo
+echo "== D4: propriedade base barra => head barra, contra e9d2b14e =="
+PROP="$RAIZ/propriedade-d4.cjs"
+cat > "$PROP" <<'JS'
+const { execFileSync, spawnSync } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const [SRC, RAIZ, REPO, NS] = process.argv.slice(2);
+const BASE = "e9d2b14e";
+const N = Number(NS);
+const dirBase = path.join(RAIZ, "base-d4");
+const arquivos = execFileSync("git", ["-C", SRC, "ls-tree", "-r", "--name-only", BASE, "hooks"], { encoding: "utf8" })
+  .split("\n").filter((f) => f.startsWith("hooks/lib/") || f === "hooks/gate-staging-total.cjs" || f === "hooks/gate-mensagem-commit.cjs");
+if (arquivos.length < 5) { console.log("  FALHA base " + BASE + " ausente (" + arquivos.length + " arquivos)"); process.exit(1); }
+for (const f of arquivos) {
+  const destino = path.join(dirBase, f);
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  fs.writeFileSync(destino, execFileSync("git", ["-C", SRC, "show", BASE + ":" + f]));
+}
+const B = String.fromCharCode(92), C = String.fromCharCode(96);
+const FR_BASH = ["echo", "a", " ", " ", B, B, "'", "'", '"', '"', "$'", "$", "#", "#", ";", "&&", "|", "\n", "(", ")", "{", "}", C, "$(", "${", "$((", "))", "<", ">", "<<", B + ";", B + B, B + "'", B + '"', B + "#", "$$", "\r\n", B + "\n", "&", "\t", "2>", "|&", "#x", "'a'", '"b"', B + "(", B + "{", B + "|", "{1,2}", "{a,b}", "x{,y}"];
+const FR_PS = FR_BASH.map((f) => f.split(B).join(C)).concat(["<#", "#>", "@'", "'@", C + "\r\n", C + C, "iex"]);
+const SEPS = [";", "\n", "&&", "|", "&", " ", "\r\n"];
+let semente = 736;
+const rnd = (n) => { semente = (semente * 48271) % 0x7fffffff; return semente % n; };
+// A sonda pode levar um fragmento no meio ({F}): palavra antes do -a no mesmo segmento
+// (terceira volta do revisor: {1,2} no PowerShell separava o -a do git commit).
+function gera(fr, sondas) {
+  const sonda = sondas[rnd(sondas.length)].replace("{F}", () => fr[rnd(fr.length)]);
+  const t = [];
+  const n = 1 + rnd(8);
+  for (let i = 0; i < n; i++) t.push(fr[rnd(fr.length)]);
+  t.splice(rnd(t.length + 1), 0, SEPS[rnd(SEPS.length)] + sonda + " ");
+  return t.join("");
+}
+function roda(dir, gate, ferramenta, cmd) {
+  const ev = JSON.stringify({ hook_event_name: "PreToolUse", tool_name: ferramenta, tool_input: { command: cmd }, cwd: REPO });
+  return spawnSync(process.execPath, [path.join(dir, "hooks", gate)], { input: ev, encoding: "utf8", windowsHide: true }).status;
+}
+let total = 0, baseBarra = 0, violacoes = 0;
+for (const [gate, sonda, n] of [["gate-staging-total.cjs", ["git add -A", "git add {F} -A", "git commit -m {F} -a"], N], ["gate-mensagem-commit.cjs", ['git commit -m "x."', 'git commit {F} -m "x."'], Math.ceil(N / 2)]]) {
+  for (const [ferramenta, fr] of [["Bash", FR_BASH], ["PowerShell", FR_PS]]) {
+    for (let k = 0; k < n; k++) {
+      const cmd = gera(fr, sonda);
+      const b = roda(dirBase, gate, ferramenta, cmd);
+      const h = roda(SRC, gate, ferramenta, cmd);
+      total += 1;
+      if (b === 2) baseBarra += 1;
+      if (h === 1 || (b === 2 && h !== 2)) {
+        violacoes += 1;
+        if (violacoes <= 5) console.log("  FALHA " + gate + " " + ferramenta + " base " + b + " head " + h + " " + JSON.stringify(cmd));
+      }
+    }
+  }
+}
+console.log("  propriedade: " + total + " comandos, base barra " + baseBarra + ", violacoes " + violacoes);
+process.exit(violacoes === 0 && baseBarra > total / 4 ? 0 : 1);
+JS
+if node "$PROP" "$SRC" "$RAIZ" "$R" 120; then ok=$((ok+1)); echo "  ok   D4: base barra => head barra, e nunca exit 1"
+else falhou=$((falhou+1)); echo "  FALHA D4: propriedade base barra => head barra"; fi
+
+# D4, excecao nao falha aberto (revisao de seguranca do commit bb6ee442): um main falso
+# reconhece a leitura pelo numero de segmentos de `echo $'a\'; x` (1 na nova, 2 na
+# antiga) e lanca excecao numa delas.
+FALSO="$RAIZ/main-falso.cjs"
+cat > "$FALSO" <<'JS'
+const [LIB, MODO] = process.argv.slice(2);
+const { segmentosComAspas } = require(LIB + "/cwd-efetivo.cjs");
+const B = String.fromCharCode(92);
+const antiga = () => segmentosComAspas("echo $'a" + B + "'; x").length === 2;
+function main() {
+  if (MODO === "segunda-lanca-dentro-de-catch") {
+    // a segunda passada roda de dentro deste process.exit(0)
+    try { process.exit(0); } catch {}
+    process.exit(0);
+  }
+  if (MODO === "primeira-lanca-antiga-barra") {
+    if (!antiga()) throw new Error("leitura nova quebrou");
+    process.exit(2);
+  }
+  if (MODO === "primeira-lanca-antiga-libera") {
+    if (!antiga()) throw new Error("leitura nova quebrou");
+    process.exit(0);
+  }
+}
+const mainReal = MODO === "segunda-lanca-dentro-de-catch"
+  ? () => { if (antiga()) throw new Error("leitura antiga quebrou"); main(); }
+  : main;
+require(LIB + "/duas-leituras.cjs").rodarComDuasLeituras(mainReal);
+JS
+excecao() { # nome, modo, exit esperado
+  local got; printf '%s' '{"tool_input":{"command":"echo a # x"}}' | node "$FALSO" "$SRC/hooks/lib" "$2" >/dev/null 2>&1; got=$?
+  if [ "$got" = "$3" ]; then ok=$((ok+1)); echo "  ok   $1 (exit $got)"
+  else falhou=$((falhou+1)); echo "  FALHA $1: esperava $3, veio $got"; fi
+}
+excecao "D4: excecao na segunda passada dentro de try/catch barra" segunda-lanca-dentro-de-catch 2
+excecao "D4: excecao na primeira passada, a antiga barra"          primeira-lanca-antiga-barra 2
+excecao "D4: excecao na primeira passada, a antiga decide e libera" primeira-lanca-antiga-libera 0
+
+echo
+echo "== rodada 19 (#736, D1): comentario no fim do cd =="
+# O `#c` fazia a regex do movedor nao casar: o cd nao movia e o git add -A era
+# julgado no cwd do evento. Mao dupla: com o comentario, o exit e o de sem ele.
+gate "736-cd1: do worktree, cd <principal> #c + quebra + git add -A barra" 2 "$(bml "cd $R #c
+git add -A" "$WT")"
+gate "736-cd2: do worktree, cd <principal> + quebra + git add -A barra (referencia)" 2 "$(bml "cd $R
+git add -A" "$WT")"
+# Na D4 a leitura antiga (que nao sabe de comentario) fica incerta e usa o cwd do evento:
+# a forma com comentario segue barrando, como na base (a mais estrita das duas vale).
+gate "736-cd3: do principal, cd <worktree> #c + quebra + git add -A barra (como na base)" 2 "$(bml "cd $WT #c
+git add -A")"
+gate "736-cd8: do worktree, cd <principal> # (x) + quebra + git add -A barra" 2 "$(bml "cd $R # (x)
+git add -A" "$WT")"
+# Terceira volta do revisor do fluxo: prefixo/redirecionamento antes do comentario, e
+# comentario em linha propria com parentese.
+gate "736-cd9: do worktree, command cd <principal> 2>&1 # (x) + quebra + git add -A barra" 2 "$(bml "command cd $R 2>&1 # (x)
+git add -A" "$WT")"
+gate "736-cd10: do worktree, cd <principal> + quebra + # nota (x) + quebra + git add -A barra" 2 "$(bml "cd $R
+# nota (importante)
+git add -A" "$WT")"
+gate "736-cd4: do worktree, Set-Location <principal> #c + quebra + git add -A barra (PowerShell)" 2 "$(pml "Set-Location $R #c
+git add -A" "$WT")"
+# Revisor do fluxo, primeira volta: `\ #` e NBSP antes do `#` nao abrem comentario
+# no bash; o `cd` falha e o `git add -A` roda no principal.
+gate "736-cd5: do principal, cd <worktree>\\ #c + quebra + git add -A barra" 2 "$(bml "cd $WT\\ #c
+git add -A")"
+# Revisao de seguranca automatica do commit de313a38: no PowerShell a contrabarra e
+# literal, e `Set-Location <principal>\ #c` move para o principal.
+gate "736-cd7: do worktree, Set-Location <principal>\\ #c + quebra + git add -A barra (PowerShell)" 2 "$(pml "Set-Location $R\\ #c
+git add -A" "$WT")"
+NBSP736=$(printf '\302\240')
+gate "736-cd6: do principal, cd <worktree><NBSP>#c + quebra + git add -A barra" 2 "$(bml "cd $WT$NBSP736#c
+git add -A")"
+
+echo
+echo "== #743: cd/pushd com opcao =="
+gate "743-st1: do worktree, cd -P <principal> && git add -A barra" 2 "$(bml "cd -P $R && git add -A" "$WT")"
+gate "743-st2: do worktree, pushd -- <principal> && git add -A barra" 2 "$(bml "pushd -- $R && git add -A" "$WT")"
+gate "743-st3: do principal, cd -P <worktree> && git add -A passa (mao dupla: o shell esta no worktree)" 0 "$(bml "cd -P $WT && git add -A" "$R")"
+gate "743-st4: do worktree, cd -L <principal>; git add -A barra (PowerShell)" 2 "$(pml "cd -L $R; git add -A" "$WT")"
+
+echo
+echo "== #746: cd em pipeline ou em segundo plano nao move o shell =="
+gate "746-st1: do principal, cd <worktree> & git add -A barra" 2 "$(bml "cd $WT & git add -A" "$R")"
+gate "746-st2: do principal, cd <worktree> && true & git add -A barra" 2 "$(bml "cd $WT && true & git add -A" "$R")"
+gate "746-st3: do principal, cd <worktree> | cat; git add -A barra" 2 "$(bml "cd $WT | cat; git add -A" "$R")"
+gate "746-st4: do worktree, cd <principal> | cat; git add -A passa (mao dupla: o shell fica no worktree)" 0 "$(bml "cd $R | cat; git add -A" "$WT")"
+gate "746-st5: do worktree, cd <principal> | Out-Null; git add -A barra (PowerShell: o pipeline move)" 2 "$(pml "cd $R | Out-Null; git add -A" "$WT")"
+# Revisor do fluxo, volta 1.
+gate "746-st6: do worktree, cd <principal> >| /dev/null; git add -A barra (>| nao e pipeline)" 2 "$(bml "cd $R >| /dev/null; git add -A" "$WT")"
+gate "746-st7: do principal, { true; } & git add -A barra (o & fecha o grupo)" 2 "$(bml "{ true; } & git add -A" "$R")"
+gate "746-st8: do principal, Push-Location <worktree> | Out-Null; git add -A passa (PowerShell, as duas leituras)" 0 "$(pml "Push-Location $WT | Out-Null; git add -A" "$R")"
+# Revisor do fluxo, volta 2.
+gate "746-st9: do principal, if (\$true) { 1 }; & \$g add -A barra (call operator do PowerShell)" 2 "$(pml 'if ($true) { 1 }; & $g add -A' "$R")"
+gate "746-st10: do principal, cd <worktree>\\; git add -A passa (PowerShell: a barra no fim nao escapa)" 0 "$(pml "cd $WT\\; git add -A" "$R")"
+gate "746-st11: do worktree, cd <principal> >& /dev/null; git add -A barra (>& arquivo e redirecionamento)" 2 "$(bml "cd $R >& /dev/null; git add -A" "$WT")"
+gate "746-st12: do principal, echo a >| cd <worktree>; git add -A barra (cd e o arquivo do >|)" 2 "$(bml "echo a >| cd $WT; git add -A" "$R")"
+gate "746-st13: controle, do principal, cd <worktree> >| /dev/null; git add -A passa" 0 "$(bml "cd $WT >| /dev/null; git add -A" "$R")"
+gate "746-st14: >|git add echo -A barra (a leitura antiga corta em >|, como a base; D4)" 2 "$(bml ">|git add echo -A" "$R")"
+gate "746-st15: do principal, if (\$true) { 1 } & \$g add -A barra (call operator com so espaco depois do }, volta 3)" 2 "$(pml 'if ($true) { 1 } & $g add -A' "$R")"
+gate "746-st16: controle, do principal no Bash, { true; } & git add -A continua barrando" 2 "$(bml "{ true; } & git add -A" "$R")"
+gate "746-st17: do principal no PowerShell, (cd <worktree>) & git add -A barra (cd em grupo fica incerto; no pwsh 7 o & poe o grupo em segundo plano)" 2 "$(pml "(cd $WT) & git add -A" "$R")"
+gate "746-st18: do worktree, cd <principal>\\ ; git add -A barra (barra dupla: o bash vai para <principal>\\, 4a volta)" 2 "$(bml "cd $R\\\\ ; git add -A" "$WT")"
+
+echo
 echo "== resultado: $ok ok, $falhou falha(s) =="
 [ "$falhou" = 0 ]

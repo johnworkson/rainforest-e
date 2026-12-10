@@ -358,6 +358,11 @@ function cmdCobertura() {
       erros.push(`tarefa ${numero}. ${nome} campo desconhecido: ${campo}`);
     }
 
+    // Campo `afrouxa:` vazio: o preço do escape é escrever por quê (design regua-testes, D4).
+    if (motivoAfrouxa(conteudo_plano, numero) === '') {
+      erros.push(`tarefa ${numero}. ${nome} afrouxa: sem motivo — diga por que o teste sai ou é pulado`);
+    }
+
     // D15: Conta ocorrências de de: no arquivo da mutacao
     if (mutacao && mutacao.campos.de && !mutacao.campos.de.toLowerCase().includes('n/a')) {
       const arquivo_mutacao = mutacao.campos.arquivo ? mutacao.campos.arquivo.replace(/^`|`$/g, '') : null;
@@ -605,13 +610,24 @@ function extrairBusca(corpo, cerca) {
     }
   }
   const inicio = corpo.findIndex((linha, k) => !cerca[k] && /^busca:/.test(linha));
-  if (inicio === -1) return { presente: false, linhas: [], desfecho };
+  if (inicio === -1) return { presente: false, linhas: [], desfecho, continuacoes: [] };
+  // #709 / D2 emendada: com `desfecho:` depois do `busca:`, o bloco vai até ele. Ali dentro,
+  // linha em branco não encerra o bloco, todo `- ` é item e toda outra linha não vazia é
+  // continuação. Sem `desfecho:` depois, o bloco para no primeiro não-item, como antes.
+  const fim = corpo.findIndex((linha, k) => k > inicio && !cerca[k] && linha.startsWith('desfecho:'));
+  const comFim = fim !== -1;
   const linhas = [];
-  for (let k = inicio + 1; k < corpo.length; k++) {
-    if (cerca[k] || !/^\s*-\s/.test(corpo[k])) break;
-    linhas.push(corpo[k].replace(/^\s*-\s+/, ''));
+  const continuacoes = [];
+  for (let k = inicio + 1; k < (comFim ? fim : corpo.length); k++) {
+    if (comFim && corpo[k].trim() === '') continue;
+    // #709: linha indentada, não vazia e sem hífen é continuação de item. Antes o laço
+    // parava nela e o `arquivo:linha` que caía ali nunca era conferido.
+    if (!cerca[k] && /^[ \t]+\S/.test(corpo[k]) && !/^\s*-\s/.test(corpo[k])) { continuacoes.push(k); continue; }
+    if (!cerca[k] && /^\s*-\s/.test(corpo[k])) { linhas.push(corpo[k].replace(/^\s*-\s+/, '')); continue; }
+    if (!comFim) break;
+    if (corpo[k].trim() !== '') continuacoes.push(k);
   }
-  return { presente: true, linhas, desfecho };
+  return { presente: true, linhas, desfecho, continuacoes: continuacoes.map((i) => corpo[i].trim()) };
 }
 
 /**
@@ -755,7 +771,7 @@ function extrairCorpoTarefa(conteudo_plano, numero_tarefa) {
 function extrairCamposDesconhecidos(corpo, cerca) {
   const conhecidos_top = new Set([
     'atende', 'arquivos', 'depende de', 'paralela', 'prova',
-    'prova-na-base', 'mutacao', 'motivo', 'pronto quando', 'busca', 'desfecho'
+    'prova-na-base', 'mutacao', 'motivo', 'pronto quando', 'busca', 'desfecho', 'afrouxa'
   ]);
   const conhecidos_subcampos = new Set([
     'arquivo', 'de', 'para', 'bateria', 'fixture', 'raiz', 'timeout', 'motivo', 'no-lugar'
@@ -1317,6 +1333,269 @@ function cmdCamadas() {
   }
 }
 
+// ================================================================ deriva
+
+/** Campo de mutação inteiro entre um par de crases, sem elas; qualquer outra forma não é âncora (D2). */
+function literalEntreCrases(valor) {
+  const m = /^`([^`]+)`$/.exec(String(valor ?? '').trim());
+  return m ? m[1] : null;
+}
+
+/**
+ * Último commit, em `%h %s`, do `git log` com os argumentos dados; null se nada ou se o git falhar.
+ * `--first-parent -m`: a remoção que entrou por commit de merge (o histórico antigo tem muitos) só
+ * aparece com o merge diferido contra o primeiro pai; sem isso o pickaxe devolvia o commit que PÔS
+ * o trecho. A resposta é a mudança na linha do HEAD que tirou o trecho: commit ou merge do PR.
+ */
+function ultimoCommit(args) {
+  try {
+    const saida = execFileSync(caminhoExecutavel('git'), ['-c', 'core.quotePath=false', 'log', '-1', '--first-parent', '-m', '--format=%h %s', ...args], {
+      cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+    }).trim();
+    return saida || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Estado de uma âncora no código atual (D3): intacta, sumiu ou arquivo sumiu, com o commit. */
+function estadoDaAncora(arquivo, de) {
+  let texto = null;
+  try {
+    texto = fs.readFileSync(path.join(RAIZ, arquivo), 'utf8');
+  } catch {
+    texto = null;
+  }
+  const intacta = texto !== null && texto.includes(de);
+  if (intacta) return { intacta: true, texto: 'intacta' };
+  if (texto === null) return { intacta: false, texto: `arquivo sumiu em ${ultimoCommit(['--', arquivo]) || 'commit não achado'}` };
+  return { intacta: false, texto: `sumiu em ${ultimoCommit([`-S${de}`, '--', arquivo]) || 'commit não achado'}` };
+}
+
+/** Decisões e âncoras de um plano: [{arquivo, de, decisoes: Set}], na ordem da primeira tarefa (D2). */
+function ancorasDoPlano(conteudo) {
+  const ancoras = new Map();
+  const citadas = new Set();
+  for (const t of extrairTarefas(conteudo)) {
+    const decisoes = [...String(t.atende ?? '').matchAll(/D(\d+)/g)].map((m) => Number(m[1]));
+    decisoes.forEach((d) => citadas.add(d));
+    const campos = t.mutacao && t.mutacao.campos;
+    const arquivo = campos && literalEntreCrases(campos.arquivo);
+    const de = campos && literalEntreCrases(campos.de);
+    if (!arquivo || !de) continue;
+    const chave = `${arquivo}\u0000${de}`;
+    if (!ancoras.has(chave)) ancoras.set(chave, { arquivo, de, decisoes: new Set() });
+    decisoes.forEach((d) => ancoras.get(chave).decisoes.add(d));
+  }
+  return { ancoras: [...ancoras.values()], citadas };
+}
+
+function cmdDeriva() {
+  const args = process.argv.slice(3);
+  for (let i = 0; i < args.length; i += 2) {
+    if (args[i] !== '--slug' && args[i] !== '--arquivo') {
+      console.error(`erro: opção desconhecida: ${args[i]}`);
+      process.exit(1);
+    }
+    if (args[i + 1] === undefined || args[i + 1].startsWith('--')) {
+      console.error(`erro: falta valor para ${args[i]}`);
+      process.exit(1);
+    }
+  }
+  const slug = arg('slug', false);
+  const barra = (c) => String(c).split('\\').join('/');
+  // Caminho do filtro relativo à raiz, como o `arquivo:` do plano: `./x`, absoluto e contrabarra
+  // casam igual (revisão 1: `--arquivo ./src/b.js` dava placar zero, confiante e errado).
+  const filtroDado = arg('arquivo', false);
+  const filtro = filtroDado === null ? null : barra(path.relative(RAIZ, path.resolve(RAIZ, filtroDado)));
+  // Pasta e nome dos planos pela configuração de pastas do projeto, como `cobertura` e `creep`.
+  const modelo = caminhoDoc('planos', '\u0000', { raiz: RAIZ });
+  const pasta = path.join(RAIZ, path.dirname(modelo));
+  const sufixo = path.basename(modelo).slice(1);
+  let nomes;
+  if (slug) {
+    if (!fs.existsSync(path.join(pasta, `${slug}${sufixo}`))) {
+      recusaPlanoAusente(path.join(pasta, `${slug}${sufixo}`));
+      process.exit(1);
+    }
+    nomes = [`${slug}${sufixo}`];
+  } else {
+    nomes = fs.existsSync(pasta) ? fs.readdirSync(pasta).filter((n) => n.endsWith(sufixo) && !n.endsWith('.pr.md')).sort() : [];
+  }
+  const placar = { intactas: 0, perdidas: 0, semAncora: 0 };
+  let casouFiltro = false;
+  for (const nome of nomes) {
+    const conteudo = lerMarkdown(path.join(pasta, nome));
+    if (conteudo === null) continue;
+    const slugDoPlano = nome.slice(0, -sufixo.length);
+    const { ancoras, citadas } = ancorasDoPlano(conteudo);
+    // O caminho do design é o primeiro token da linha (entre crases ou não): 16 planos reais têm
+    // prosa depois dele, e a linha inteira não era caminho.
+    const linhaDesign = /^Design:\s*`?([^`\s]+)/m.exec(conteudo);
+    const design = linhaDesign ? lerMarkdown(path.join(RAIZ, linhaDesign[1])) : null;
+    const decisoes = design ? [...extrairDecisoes(design)] : [...citadas];
+    const perdida = new Set();
+    const comAncora = new Set();
+    for (const a of ancoras) {
+      if (filtro !== null && barra(a.arquivo) !== filtro) continue;
+      casouFiltro = true;
+      const estado = estadoDaAncora(a.arquivo, a.de);
+      a.decisoes.forEach((d) => comAncora.add(d));
+      if (!estado.intacta) a.decisoes.forEach((d) => perdida.add(d));
+      if (!estado.intacta || filtro !== null) {
+        const ds = [...a.decisoes].sort((x, y) => x - y).map((d) => `D${d}`).join(', ');
+        console.log(`${slugDoPlano} ${ds}: ${a.arquivo} — ${estado.texto}`);
+      }
+    }
+    for (const d of decisoes) {
+      if (perdida.has(d)) placar.perdidas++;
+      else if (comAncora.has(d)) placar.intactas++;
+      else if (filtro === null) placar.semAncora++;
+    }
+  }
+  if (filtro !== null && !casouFiltro) console.error(`aviso: nenhuma âncora de plano aponta para ${filtro}`);
+  const com = placar.intactas + placar.perdidas;
+  console.log(`decisões: ${com} com âncora (${placar.intactas} intactas, ${placar.perdidas} com âncora perdida), ${placar.semAncora} sem âncora medível`);
+}
+
+// ================================================================ afrouxa
+
+/**
+ * Diff revisado não tira teste do caminho sem a tarefa declarar (design
+ * 2026-11-09-regua-testes). O creep autoriza TOCAR um arquivo; apagar a bateria
+ * ou acrescentar um marcador de pulo é outro ato, que o glob de arquivos: não
+ * distingue, e a suíte continua verde porque o que não roda não falha.
+ *
+ * Dois sinais, só em arquivo de teste (D2): arquivo apagado, ou renomeado para um
+ * nome que não é de teste, e linha adicionada com marcador de pulo ou foco. Contar asserção ficou de fora (D3).
+ * O escape é o campo afrouxa: <motivo> na tarefa cujo arquivos: casa o arquivo (D4).
+ * O git roda em RAIZ, onde o creep aceitou base e head: é esse o diff aprovado.
+ *
+ * Saídas (D5): 0 limpo ou tudo declarado; 2 recusa; 69 sem git; 1 uso ou erro do
+ * git (revisão desconhecida não é "nada a declarar").
+ */
+const PADROES_TESTE = [
+  /(^|\/)testa-[^/]*\.(sh|cjs|py)$/,
+  /(^|\/)[^/]+\.(test|spec)\.[^./]+$/,
+  /(^|\/)[^/]+_test\.[^./]+$/,
+  /(^|\/)test_[^/]+\.py$/,
+];
+const MARCADOR_PULO = /\.(skip|only)(\.each)?\s*\(|\bx(it|describe|test)\s*\(|@pytest\.mark\.skip|@unittest\.skip|\bt\.Skip(f|Now)?\(|@Disabled\b|@Ignore\b/;
+
+function ehArquivoDeTeste(caminho) {
+  return PADROES_TESTE.some((r) => r.test(caminho));
+}
+
+function achadosAfrouxa(raiz, base, head) {
+  const git = (args) => execFileSync(caminhoExecutavel('git'), ['-c', 'core.quotepath=false', ...args], {
+    cwd: raiz, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024,
+  });
+  const achados = [];
+  for (const linha of git(['diff', '--name-status', '-M', `${base}...${head}`]).split('\n')) {
+    if (!linha.trim()) continue;
+    const partes = linha.replace(/\r$/, '').split('\t');
+    const status = partes[0].charAt(0);
+    const caminho = partes[1] || '';
+    if (status === 'D' && ehArquivoDeTeste(caminho)) achados.push({ tipo: 'apagado', arquivo: caminho });
+    // Renome para fora dos padrões tira o teste da descoberta tanto quanto apagar. O
+    // `arquivo` é o destino, o caminho que o `creep` exige no `arquivos:` da tarefa.
+    if (status === 'R' && ehArquivoDeTeste(caminho) && !ehArquivoDeTeste(partes[2] || '')) achados.push({ tipo: 'apagado', arquivo: partes[2], de: caminho });
+  }
+
+  let atual = null;
+  let nova = 0;
+  let emCabecalho = false;
+  // `--text`: `.gitattributes` com `-diff` não esconde o marcador. Sem ext-diff e
+  // textconv, a saída é a do git, seja qual for o config de quem roda.
+  const saida = git(['diff', '-U0', '--no-color', '-M', '--text', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', `${base}...${head}`]);
+  for (const linha of saida.split('\n')) {
+    if (linha.startsWith('diff --git ')) { emCabecalho = true; atual = null; continue; }
+    if (emCabecalho && linha.startsWith('+++ ')) {
+      // Nome com espaço: o git põe um TAB depois do caminho, no cabeçalho.
+      atual = linha.startsWith('+++ b/') ? linha.slice(6).replace(/[\t\r]+$/, '') : null;
+      continue;
+    }
+    const hunk = linha.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (hunk) { emCabecalho = false; nova = Number(hunk[1]); continue; }
+    if (emCabecalho || !linha.startsWith('+')) continue;
+    if (atual && ehArquivoDeTeste(atual) && MARCADOR_PULO.test(linha.slice(1))) {
+      achados.push({ tipo: 'pulo', arquivo: atual, linha: nova, trecho: linha.slice(1).trim().slice(0, 120) });
+    }
+    nova++;
+  }
+  return achados;
+}
+
+/** O texto do campo afrouxa: da tarefa ('' se vazio) ou null sem o campo. */
+function motivoAfrouxa(conteudo_plano, numero) {
+  const { corpo, corpo_cerca } = extrairCorpoTarefa(conteudo_plano, numero);
+  for (let k = 0; k < corpo.length; k++) {
+    if (corpo_cerca[k]) continue;
+    if (/^pronto quando:/.test(corpo[k])) break;
+    const m = corpo[k].match(/^afrouxa:([^\r\n]*)/);
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+
+function cmdAfrouxa() {
+  const slug = arg('slug');
+  const base = arg('base');
+  const head = arg('head');
+  // Valor começando com `-` viraria opção do `git diff` e esvaziaria a checagem.
+  for (const ref of [base, head]) {
+    if (ref.startsWith('-')) {
+      console.error(`erro: revisão inválida: ${ref}`);
+      process.exit(1);
+    }
+  }
+  const arquivo_plano = arg('plano', false) || docDoEstado(slug, 'plano') || path.join(RAIZ, caminhoDoc('planos', slug, { raiz: RAIZ }));
+  const conteudo_plano = lerMarkdown(arquivo_plano);
+  if (!conteudo_plano) {
+    recusaPlanoAusente(arquivo_plano);
+    process.exit(2);
+  }
+
+  let achados;
+  try {
+    achados = achadosAfrouxa(RAIZ, base, head);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      process.stderr.write('nao-verificavel: git nao encontrado no PATH\n');
+      process.exit(69);
+    }
+    console.error(`erro ao rodar git diff: ${err.message}`);
+    process.exit(1);
+  }
+  if (achados.length === 0) {
+    console.log('ok: nenhum teste apagado ou pulado no diff');
+    return;
+  }
+
+  const autorizadas = [];
+  for (const tarefa of extrairTarefas(conteudo_plano)) {
+    const motivo = motivoAfrouxa(conteudo_plano, tarefa.numero);
+    if (motivo) autorizadas.push({ numero: tarefa.numero, motivo, globs: extrairArquivos(conteudo_plano, tarefa.numero) });
+  }
+
+  const recusas = [];
+  for (const achado of achados) {
+    const descricao = achado.tipo === 'apagado'
+      ? `apagado: ${achado.arquivo}${achado.de ? ` (renomeado de ${achado.de})` : ''}`
+      : `pulo: ${achado.arquivo}:${achado.linha} ${achado.trecho}`;
+    const autorizada = autorizadas.find((t) => t.globs.some((g) => globMatches(achado.arquivo, g)));
+    if (autorizada) console.log(`afrouxa declarado: tarefa ${autorizada.numero} (${autorizada.motivo}): ${descricao}`);
+    else recusas.push(descricao);
+  }
+  if (recusas.length > 0) {
+    console.error('RECUSADO: o diff tira teste do caminho sem declarar:');
+    for (const r of recusas) console.error(`  ${r}`);
+    console.error('Declare na tarefa que toca o arquivo: afrouxa: <por que o teste sai ou é pulado>');
+    process.exit(2);
+  }
+  console.log(`ok: ${achados.length} teste(s) tirado(s) do caminho, todos declarados`);
+}
+
 function main() {
   const cmd = process.argv[2];
 
@@ -1336,11 +1615,19 @@ function main() {
     return cmdCreep();
   }
 
+  if (cmd === 'afrouxa') {
+    return cmdAfrouxa();
+  }
+
   if (cmd === 'mutacoes') {
     return cmdMutacoes();
   }
 
-  console.error('uso: design | cobertura | camadas | creep | mutacoes [--gravar-flake]');
+  if (cmd === 'deriva') {
+    return cmdDeriva();
+  }
+
+  console.error('uso: design | cobertura | camadas | creep | afrouxa | mutacoes [--gravar-flake] | deriva [--slug <s>] [--arquivo <a>]');
   process.exit(1);
 }
 

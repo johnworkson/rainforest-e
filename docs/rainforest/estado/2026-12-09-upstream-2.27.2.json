@@ -1,0 +1,9 @@
+{
+  "slug": "2026-12-09-upstream-2.27.2",
+  "titulo": "merge/upstream-2.27.2",
+  "criado_em": "2026-12-09",
+  "leve": {
+    "motivo": "Q195 (painel agentes-chat, aprovada pelo Erick 08/12): merge do original 2.27.2 no fork; design decidido no painel; um agente nesta worktree",
+    "data": "2026-12-09"
+  }
+}

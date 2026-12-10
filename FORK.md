@@ -8,10 +8,11 @@ Instala como `rainforest-mind@rainforest-e`. Só o marketplace mudou de nome. O 
 
 | Versão | O que | PR |
 |---|---|---|
-| 2.3.0 | Marketplace `rainforest-e`. Statusline, `/plugins-em-dia` e testes apontam para ele. | #1 |
-| 2.3.1 | `/painel` abre só com o **Deixado para depois**. Os outros quadros voltam com `/painel completo`. | #2 |
-| 2.3.2 | Barra acima do prompt escondida por padrão (`/painel mostrar` traz). `foco.cjs avanco` aceita data em negrito. `/feedback` abre Issue no fork. | #4 |
-| 2.3.3 | Memória do assunto no `Agent`: nada em auto mode, só do projeto da sessão; reenvio com o bloco não conta duas vezes no teto (Issue #11). | — |
+| 2.3.0-e | Marketplace `rainforest-e`. Statusline, `/plugins-em-dia` e testes apontam para ele. | #1 |
+| 2.3.1-e | `/painel` abre só com o **Deixado para depois**. Os outros quadros voltam com `/painel completo`. | #2 |
+| 2.3.2-e | Barra acima do prompt escondida por padrão (`/painel mostrar` traz). `foco.cjs avanco` aceita data em negrito. `/feedback` abre Issue no fork. | #4 |
+| 2.3.3-e | Memória do assunto no `Agent`: nada em auto mode, só do projeto da sessão; reenvio com o bloco não conta duas vezes no teto (Issue #11). | — |
+| 2.27.2-e1 | Merge do original 2.27.2. A memória do assunto junta os dois lados: P1 e P2 do fork por cima da busca limpa e do teto de 2 do original. | — |
 
 ## Trazer novidades do original
 
@@ -21,7 +22,7 @@ git merge upstream/main        # num worktree, nunca na main direto
 claude plugin test .           # a suíte do mod; as baterias node não pegam tudo
 ```
 
-Conflito em `plugin.json`, README ou CHANGELOG: fica a versão maior, mais um patch. Conflito em `hooks/mod.tsx`: o painel enxuto é uma linha (`if (!(await read($, painelCompleto)))`) antes do `return` do pane, e a barra escondida é o `true` no `atom` do `painelOculto`. Conflito em `commands/feedback.md`: o repositório das Issues fica `johnworkson/rainforest-e`.
+Versão do fork = versão do original + `-eN` (ex.: `2.27.2-e1`). Conflito em `plugin.json` ou no badge do README: fica a versão do original com `-e1`; mudança só do fork sobre a mesma base sobe o N (`-e2`, `-e3`…). No CHANGELOG, a seção do fork leva o sufixo no título (`## 2.27.2-e1`), nunca um número que o original já usou. O `conferir-versao` compara só `major.minor.patch`: `2.27.2-e2` contra `2.27.2-e1` empata e ele recusa. Bump só do fork que precise passar nele sobe o patch (`2.27.3-e1`). Conflito em `hooks/mod.tsx`: o painel enxuto é uma linha (`if (!(await read($, painelCompleto)))`) antes do `return` do pane, e a barra escondida é o `true` no `atom` do `painelOculto`. Conflito em `commands/feedback.md`: o repositório das Issues fica `johnworkson/rainforest-e`.
 
 Depois do PR mergeado: `claude plugin marketplace update rainforest-e` e `claude plugin update rainforest-mind@rainforest-e`.
 
