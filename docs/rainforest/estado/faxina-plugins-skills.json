@@ -22,7 +22,7 @@
     "em": "2026-12-10"
   },
   "executar": {
-    "status": "parcial",
+    "status": "ok",
     "catraca_mutacao": "2026-12-10",
     "em_voo": [],
     "carimbos": [
@@ -65,8 +65,8 @@
     "em": "2026-12-11",
     "tarefas_ok": 6,
     "tarefas": 6,
-    "comando": "node scripts/baterias-do-diff.cjs --base origin/main + varrer-baterias --so (69)",
-    "saida": "total=69; 66 verdes; vermelhas testa-gate-commit.cjs e testa-gate-publicacao-destino.sh com as mesmas linhas FALHA da origin/main (Issue #17); rodar tudo por types/index.d.ts fica com a CI",
+    "comando": "node scripts/contrato-plugin-codex.cjs; bash scripts/varrer-baterias.sh --so scripts/testa-plugin-codex.sh; bash crit2.sh",
+    "saida": "contrato exit 0; testa-plugin-codex bateria passou; OK7",
     "mutacao": [
       {
         "tarefa": 1,
@@ -76,7 +76,7 @@
       {
         "tarefa": 2,
         "resultado": "n/a",
-        "motivo": "remove arquivo e move texto; falsificado pelo laco OK7 e pela tabela origem-destino"
+        "motivo": "remove arquivo e move texto; falsificado pelo laco OK7"
       },
       {
         "tarefa": 3,
@@ -86,33 +86,35 @@
       {
         "tarefa": 4,
         "resultado": "n/a",
-        "motivo": "numero de versao; conferido pelo conferir-versao"
+        "motivo": "numero de versao"
       },
       {
         "tarefa": 5,
         "resultado": "n/a",
-        "motivo": "medicao, sem codigo entregue"
+        "motivo": "medicao"
       },
       {
         "tarefa": 6,
         "resultado": "n/a",
-        "motivo": "conferencia de regressao, sem codigo entregue"
+        "motivo": "regressao"
       }
     ]
   },
   "revisar": {
-    "status": "pendente",
+    "status": "ok",
     "snapshot": {
-      "head": "7e8a287640a21a77f9de87928278e81c0cf485f7",
-      "caminhos_sujos": []
+      "head": "1a3f2b0f55c6788b36c42a34aad13dafa082025f",
+      "caminhos_sujos": [
+        "docs/rainforest/estado/faxina-plugins-skills.json"
+      ]
     },
     "vereditos": [
       {
         "agente": "rainforest-mind:revisor",
-        "agente_id": "a7436391c81d8b691",
+        "agente_id": "a9b8b1119777e3c24",
         "veredito": "ok",
-        "em": "2026-12-10",
-        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a7436391c81d8b691.jsonl"
+        "em": "2026-12-11",
+        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a9b8b1119777e3c24.jsonl"
       }
     ],
     "voltas": [
@@ -127,22 +129,46 @@
             "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a0fc38edfd39d6ea3.jsonl"
           }
         ]
+      },
+      {
+        "volta": 2,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a7436391c81d8b691",
+            "veredito": "ok",
+            "em": "2026-12-10",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a7436391c81d8b691.jsonl"
+          }
+        ]
+      },
+      {
+        "volta": 3,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a1b3a65bd8ed08b11",
+            "veredito": "ok",
+            "em": "2026-12-11",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a1b3a65bd8ed08b11.jsonl"
+          }
+        ]
       }
     ],
     "achados": 0,
     "base": "origin/main",
-    "head": "7e8a2876",
+    "head": "1a3f2b0f",
     "veredito": "ok",
     "nota": "revisao do diff completo: ok com 5 baixos, corrigidos em 7e8a2876; revisao do delta: ok sem achado",
     "em": "2026-12-11"
   },
   "verificar": {
-    "status": "pendente",
-    "comando": "node scripts/conferir-versao.cjs; claude plugin validate .; node -e <contagem de gates por ferramenta>; bash crit2.sh; bash hooks/testa-config.sh; bash scripts/testa-semear.sh",
-    "saida": "T1: Read 0 Grep 0 Glob 0 Agent 0 Skill 0 mcp 0 Bash 7 PowerShell 6 Write 3 Edit 3 MultiEdit 3 NotebookEdit 2; testa-config 79 ok 0 falha. T2: OK7; testa-semear 37 ok. T3: Validation passed with warnings. T4: ok versao 2.27.2-e3 (origin/main: 2.27.2-e2). T5: Read 8->0 processos, 2236->0 ms; Bash 15->14, 3738->3313 ms. T6: 69 baterias, 2 vermelhas iguais a base (Issue #17).",
+    "status": "ok",
+    "comando": "node scripts/conferir-versao.cjs; node scripts/contrato-plugin-codex.cjs; claude plugin validate .; bash crit2.sh; varrer-baterias --so (conferir-fluxo, conferir-glossario, conferir-invariantes, eval-gatilho, exemplos-prescritos, plugin-codex, testa-config, testa-semear)",
+    "saida": "conferir-versao ok 2.27.2-e3; contrato Codex exit 0; validate passed with warnings; OK7; 8 baterias exit 0; CI do PR #18 verde nos 3 shards com o conserto do YAML",
     "sensor_externo": "claude plugin validate",
     "em": "2026-12-11",
-    "head": "7e8a287640a21a77f9de87928278e81c0cf485f7"
+    "head": "1a3f2b0f55c6788b36c42a34aad13dafa082025f"
   },
   "fechar": {
     "status": "pendente",
