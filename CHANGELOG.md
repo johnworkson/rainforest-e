@@ -10,6 +10,14 @@ que existe delas é o commit de release (`git log --grep="^Versao "`), e reescre
 29 releases de memória produziria nota bonita e errada. Versão nova daqui em diante
 entra aqui no mesmo commit que sobe o `version` do `plugin.json`.
 
+## 2.27.2-e3 — 2026-12-10 (fork rainforest-e)
+
+Consertos baratos do fork: menos processo a cada chamada de ferramenta e a skill no lugar dos atalhos homônimos.
+
+- **Gates só disparam nas ferramentas que leem.** Os 8 gates `PreToolUse` do rainforest ganham matcher igual às ferramentas que o código de cada um lê. Em `Read`, `Grep`, `Glob`, `Agent`, `Skill` e MCP são 0 processos de gate, em vez de 8 por chamada; nenhuma decisão de gate muda.
+- **Os 7 atalhos viram só skill.** `commands/arqueologia`, `brainstorm`, `ponte`, `regua`, `semear`, `setup` e `vigiar` saem. A skill de mesmo nome atende pelo mesmo `/rainforest-mind:<nome>`, com o `argument-hint` e o texto do atalho levados para ela, então nenhum comando que funcionava deixa de funcionar.
+- **`painelCompleto` declarado no contrato de tipos.** O `claude plugin validate` volta a passar, porque o campo que o painel lê agora está em `types/index.d.ts`.
+
 ## 2.27.2-e2 — 2026-12-10 (fork rainforest-e)
 
 Issue #14: em baterias `pytest`, a catraca de mutação pulava mutações legítimas como corte de shell.
