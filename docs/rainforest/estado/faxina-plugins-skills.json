@@ -1,0 +1,184 @@
+{
+  "slug": "faxina-plugins-skills",
+  "titulo": "faxina-plugins-skills",
+  "criado_em": "2026-12-10",
+  "arqueologia": {
+    "status": "pendente"
+  },
+  "design": {
+    "status": "aprovado",
+    "doc": "docs/rainforest/design/faxina-plugins-skills.md",
+    "em": "2026-12-10"
+  },
+  "plano": {
+    "status": "ok",
+    "arquivo": "docs/rainforest/planos/faxina-plugins-skills.md",
+    "tarefas": 6,
+    "paralelas": [
+      1,
+      2,
+      3
+    ],
+    "em": "2026-12-10"
+  },
+  "executar": {
+    "status": "ok",
+    "catraca_mutacao": "2026-12-10",
+    "em_voo": [],
+    "carimbos": [
+      {
+        "tarefa": 1,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-10T23:47:24.051Z"
+      },
+      {
+        "tarefa": 2,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-10T23:47:24.051Z"
+      },
+      {
+        "tarefa": 3,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-10T23:47:24.051Z"
+      },
+      {
+        "tarefa": 4,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-11T00:17:42.114Z"
+      },
+      {
+        "tarefa": 5,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-11T00:17:42.114Z"
+      }
+    ],
+    "em": "2026-12-11",
+    "tarefas_ok": 6,
+    "tarefas": 6,
+    "comando": "node scripts/contrato-plugin-codex.cjs; bash scripts/varrer-baterias.sh --so scripts/testa-plugin-codex.sh; bash crit2.sh",
+    "saida": "contrato exit 0; testa-plugin-codex bateria passou; OK7",
+    "mutacao": [
+      {
+        "tarefa": 1,
+        "resultado": "vermelho",
+        "fixture": "hooks/testa-config.sh: FALHA ferramenta lida pelo gate e ausente do matcher: gate-worktree:PowerShell"
+      },
+      {
+        "tarefa": 2,
+        "resultado": "n/a",
+        "motivo": "remove arquivo e move texto; falsificado pelo laco OK7"
+      },
+      {
+        "tarefa": 3,
+        "resultado": "vermelho",
+        "fixture": "claude plugin validate: rainforest-mind.painelCompleto is not declared"
+      },
+      {
+        "tarefa": 4,
+        "resultado": "n/a",
+        "motivo": "numero de versao"
+      },
+      {
+        "tarefa": 5,
+        "resultado": "n/a",
+        "motivo": "medicao"
+      },
+      {
+        "tarefa": 6,
+        "resultado": "n/a",
+        "motivo": "regressao"
+      }
+    ]
+  },
+  "revisar": {
+    "status": "ok",
+    "snapshot": {
+      "head": "1a3f2b0f55c6788b36c42a34aad13dafa082025f",
+      "caminhos_sujos": [
+        "docs/rainforest/estado/faxina-plugins-skills.json"
+      ]
+    },
+    "vereditos": [
+      {
+        "agente": "rainforest-mind:revisor",
+        "agente_id": "a9b8b1119777e3c24",
+        "veredito": "ok",
+        "em": "2026-12-11",
+        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a9b8b1119777e3c24.jsonl"
+      }
+    ],
+    "voltas": [
+      {
+        "volta": 1,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a0fc38edfd39d6ea3",
+            "veredito": "ok",
+            "em": "2026-12-10",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a0fc38edfd39d6ea3.jsonl"
+          }
+        ]
+      },
+      {
+        "volta": 2,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a7436391c81d8b691",
+            "veredito": "ok",
+            "em": "2026-12-10",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a7436391c81d8b691.jsonl"
+          }
+        ]
+      },
+      {
+        "volta": 3,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a1b3a65bd8ed08b11",
+            "veredito": "ok",
+            "em": "2026-12-11",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a1b3a65bd8ed08b11.jsonl"
+          }
+        ]
+      }
+    ],
+    "achados": 0,
+    "base": "origin/main",
+    "head": "1a3f2b0f",
+    "veredito": "ok",
+    "nota": "revisao do diff completo: ok com 5 baixos, corrigidos em 7e8a2876; revisao do delta: ok sem achado",
+    "em": "2026-12-11"
+  },
+  "verificar": {
+    "status": "ok",
+    "comando": "node scripts/conferir-versao.cjs; node scripts/contrato-plugin-codex.cjs; claude plugin validate .; bash crit2.sh; varrer-baterias --so (conferir-fluxo, conferir-glossario, conferir-invariantes, eval-gatilho, exemplos-prescritos, plugin-codex, testa-config, testa-semear)",
+    "saida": "conferir-versao ok 2.27.2-e3; contrato Codex exit 0; validate passed with warnings; OK7; 8 baterias exit 0; CI do PR #18 verde nos 3 shards com o conserto do YAML",
+    "sensor_externo": "claude plugin validate",
+    "em": "2026-12-11",
+    "head": "1a3f2b0f55c6788b36c42a34aad13dafa082025f"
+  },
+  "fechar": {
+    "status": "pendente",
+    "em": "2026-12-11"
+  },
+  "reaberturas": [
+    {
+      "em": "2026-12-11",
+      "de": "verificar",
+      "motivo": "CI do PR #18 reprovou: argument-hint sem aspas era YAML invalido (skills Codex); ancora binaria da regua re-medida; criterio da tarefa 2 emendado para comparar com aspas"
+    }
+  ]
+}

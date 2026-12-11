@@ -131,6 +131,7 @@ declare module 'claude-code' {
       faixaDados: RainforestMindFaixaDados | null
       painelStats: RainforestMindPainelStats
       painelOculto: boolean
+      painelCompleto: boolean
       painelMapa: RainforestMindPainelMapa
       painelDeixado: RainforestMindPainelDeixado
       relogioJornada: RainforestMindRelogioJornada | null
