@@ -101,25 +101,48 @@
     ]
   },
   "revisar": {
-    "status": "pendente",
+    "status": "ok",
     "snapshot": {
-      "head": "321e8f90f64513040bc8dceb5d4d79642f183710",
-      "caminhos_sujos": [
-        "docs/rainforest/estado/faxina-plugins-skills.json"
-      ]
+      "head": "7e8a287640a21a77f9de87928278e81c0cf485f7",
+      "caminhos_sujos": []
     },
     "vereditos": [
       {
         "agente": "rainforest-mind:revisor",
-        "agente_id": "a0fc38edfd39d6ea3",
+        "agente_id": "a7436391c81d8b691",
         "veredito": "ok",
         "em": "2026-12-10",
-        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a0fc38edfd39d6ea3.jsonl"
+        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a7436391c81d8b691.jsonl"
       }
-    ]
+    ],
+    "voltas": [
+      {
+        "volta": 1,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a0fc38edfd39d6ea3",
+            "veredito": "ok",
+            "em": "2026-12-10",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a0fc38edfd39d6ea3.jsonl"
+          }
+        ]
+      }
+    ],
+    "achados": 0,
+    "base": "origin/main",
+    "head": "7e8a2876",
+    "veredito": "ok",
+    "nota": "revisao do diff completo: ok com 5 baixos, corrigidos em 7e8a2876; revisao do delta: ok sem achado",
+    "em": "2026-12-10"
   },
   "verificar": {
-    "status": "pendente"
+    "status": "ok",
+    "comando": "node scripts/conferir-versao.cjs; claude plugin validate .; node -e <contagem de gates por ferramenta>; bash crit2.sh; bash hooks/testa-config.sh; bash scripts/testa-semear.sh",
+    "saida": "T1: Read 0 Grep 0 Glob 0 Agent 0 Skill 0 mcp 0 Bash 7 PowerShell 6 Write 3 Edit 3 MultiEdit 3 NotebookEdit 2; testa-config 79 ok 0 falha. T2: OK7; testa-semear 37 ok. T3: Validation passed with warnings. T4: ok versao 2.27.2-e3 (origin/main: 2.27.2-e2). T5: Read 8->0 processos, 2236->0 ms; Bash 15->14, 3738->3313 ms. T6: 69 baterias, 2 vermelhas iguais a base (Issue #17).",
+    "sensor_externo": "claude plugin validate",
+    "em": "2026-12-10",
+    "head": "7e8a287640a21a77f9de87928278e81c0cf485f7"
   },
   "fechar": {
     "status": "pendente"
