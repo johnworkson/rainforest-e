@@ -54,7 +54,7 @@ Provado por `node -e "const h=require('./hooks/hooks.json').hooks.PreToolUse,g=[
 
 ### 2. Os 7 comandos homônimos saem, e o texto deles entra na skill [tipo: configurar]
 atende: D4
-arquivos: `commands/arqueologia.md`, `commands/brainstorm.md`, `commands/ponte.md`, `commands/regua.md`, `commands/semear.md`, `commands/setup.md`, `commands/vigiar.md`, `skills/arqueologia/SKILL.md`, `skills/brainstorm/SKILL.md`, `skills/ponte/SKILL.md`, `skills/regua/SKILL.md`, `skills/semear/SKILL.md`, `skills/setup/SKILL.md`, `skills/vigiar/SKILL.md`, `scripts/testa-semear.sh`
+arquivos: `commands/arqueologia.md`, `commands/brainstorm.md`, `commands/ponte.md`, `commands/regua.md`, `commands/semear.md`, `commands/setup.md`, `commands/vigiar.md`, `skills/arqueologia/SKILL.md`, `skills/brainstorm/SKILL.md`, `skills/ponte/SKILL.md`, `skills/regua/SKILL.md`, `skills/semear/SKILL.md`, `skills/setup/SKILL.md`, `skills/vigiar/SKILL.md`, `scripts/testa-semear.sh`, `scripts/contrato-plugin-codex.cjs` (emenda de 2026-12-11: a âncora binária do corpo da regua é re-medida porque a seção do atalho entra nela)
 depende de: nenhuma
 mutacao: n/a
   motivo: remover arquivo e mover texto não tem linha de comportamento a inverter; o que se falsifica é a ausência do comando e a presença do texto dele na skill, e a bateria da skill semear continua rodando
