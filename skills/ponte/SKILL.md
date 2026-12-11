@@ -44,7 +44,7 @@ Se a raiz do alvo tem `GLOSSARIO.md`, o bloco ganha a linha que manda ler o glos
 Se o arquivo surgir ou sumir depois da geração, o `conferir-ponte` recusa e pede para
 regerar, porque essa linha é a única diferença.
 
-**Quem escolhe o agente é o `/setup`, não este comando.** As chaves `ponte-claude`,
+**Quem escolhe o agente é o `/setup`, não esta skill.** As chaves `ponte-claude`,
 `ponte-codex` e `ponte-gemini` (todas desligadas por padrão) dizem o que esta
 máquina usa. Sem nenhuma ligada, o comando recusa — gerar arquivo em repositório
 de terceiro sem intenção declarada não é um bom padrão.
@@ -157,8 +157,8 @@ por um arquivo de respostas real, e verifica que cada linha completa com exit 0.
 
 ## Ao ser chamada por /rainforest-mind:ponte
 
-Para a jornada com entrevista (varredura + 4 perguntas),
-ou rode diretamente para a clássica (só a ponte).
+Escolha a jornada com entrevista (varredura + 4 perguntas)
+ou rode diretamente a clássica (só a ponte).
 
 Gera a **ponte** para outro agente — `CLAUDE.md` (Claude Code sem o plugin),
 `AGENTS.md` (Codex) ou `GEMINI.md` (Gemini CLI) —, a partir do mesmo
@@ -170,7 +170,7 @@ node scripts/ponte.cjs --alvo <dir> --aplicar
 node scripts/ponte.cjs --alvo <dir> --agente claude|codex|gemini|todos --aplicar
 ```
 
-**Quem escolhe o agente é o `/setup`, não este comando.** As chaves
+**Quem escolhe o agente é o `/setup`, não esta skill.** As chaves
 `ponte-claude`, `ponte-codex` e `ponte-gemini` (todas desligadas por padrão) dizem
 o que esta máquina usa, e é isso que vale quando ninguém passa `--agente`. Sem
 nenhuma ligada, o comando **recusa** e ensina a ligar — gerar arquivo em

@@ -276,7 +276,7 @@ FALTAM="$(hjson '
     if (!bloco) { saida.push(g + ":sem-bloco"); continue; }
     const alternativas = String(bloco.matcher || "").split("|");
     const fonte = fs.readFileSync(p.join(dir, g + ".cjs"), "utf8");
-    const lidos = new Set([...fonte.matchAll(/"(Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|Task|Agent|WebFetch|Skill)"/g)].map(m => m[1]));
+    const lidos = new Set([...fonte.matchAll(/["\x27](Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|Task|Agent|WebFetch|Skill)["\x27]/g)].map(m => m[1]));
     for (const nome of lidos) if (!alternativas.includes(nome)) saida.push(g + ":" + nome);
   }
   process.stdout.write(saida.join("\n"));

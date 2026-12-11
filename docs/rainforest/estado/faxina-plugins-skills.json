@@ -11,13 +11,112 @@
     "em": "2026-12-10"
   },
   "plano": {
-    "status": "pendente"
+    "status": "ok",
+    "arquivo": "docs/rainforest/planos/faxina-plugins-skills.md",
+    "tarefas": 6,
+    "paralelas": [
+      1,
+      2,
+      3
+    ],
+    "em": "2026-12-10"
   },
   "executar": {
-    "status": "pendente"
+    "status": "ok",
+    "catraca_mutacao": "2026-12-10",
+    "em_voo": [],
+    "carimbos": [
+      {
+        "tarefa": 1,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-10T23:47:24.051Z"
+      },
+      {
+        "tarefa": 2,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-10T23:47:24.051Z"
+      },
+      {
+        "tarefa": 3,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-10T23:47:24.051Z"
+      },
+      {
+        "tarefa": 4,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-11T00:17:42.114Z"
+      },
+      {
+        "tarefa": 5,
+        "hash_base": "4a0488d9",
+        "iteracao": 1,
+        "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e",
+        "ts": "2026-12-11T00:17:42.114Z"
+      }
+    ],
+    "em": "2026-12-10",
+    "tarefas_ok": 6,
+    "tarefas": 6,
+    "comando": "node scripts/baterias-do-diff.cjs --base origin/main + varrer-baterias --so (69)",
+    "saida": "total=69; 66 verdes; vermelhas testa-gate-commit.cjs e testa-gate-publicacao-destino.sh com as mesmas linhas FALHA da origin/main (Issue #17); rodar tudo por types/index.d.ts fica com a CI",
+    "mutacao": [
+      {
+        "tarefa": 1,
+        "resultado": "vermelho",
+        "fixture": "hooks/testa-config.sh: FALHA ferramenta lida pelo gate e ausente do matcher: gate-worktree:PowerShell"
+      },
+      {
+        "tarefa": 2,
+        "resultado": "n/a",
+        "motivo": "remove arquivo e move texto; falsificado pelo laco OK7 e pela tabela origem-destino"
+      },
+      {
+        "tarefa": 3,
+        "resultado": "vermelho",
+        "fixture": "claude plugin validate: rainforest-mind.painelCompleto is not declared"
+      },
+      {
+        "tarefa": 4,
+        "resultado": "n/a",
+        "motivo": "numero de versao; conferido pelo conferir-versao"
+      },
+      {
+        "tarefa": 5,
+        "resultado": "n/a",
+        "motivo": "medicao, sem codigo entregue"
+      },
+      {
+        "tarefa": 6,
+        "resultado": "n/a",
+        "motivo": "conferencia de regressao, sem codigo entregue"
+      }
+    ]
   },
   "revisar": {
-    "status": "pendente"
+    "status": "pendente",
+    "snapshot": {
+      "head": "321e8f90f64513040bc8dceb5d4d79642f183710",
+      "caminhos_sujos": [
+        "docs/rainforest/estado/faxina-plugins-skills.json"
+      ]
+    },
+    "vereditos": [
+      {
+        "agente": "rainforest-mind:revisor",
+        "agente_id": "a0fc38edfd39d6ea3",
+        "veredito": "ok",
+        "em": "2026-12-10",
+        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a0fc38edfd39d6ea3.jsonl"
+      }
+    ]
   },
   "verificar": {
     "status": "pendente"

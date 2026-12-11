@@ -236,7 +236,7 @@ Estágio 1 do fluxo rainforest-mind. Método adaptado de `grilling`/`grill-me`
 Conduza o estágio **brainstorm** do fluxo sobre o argumento recebido — ou, se vazio,
 sobre o plano/decisão que já está na mesa nesta conversa.
 
-Siga o método de lá: registrar o trabalho no
+Siga o método desta skill: registrar o trabalho no
 estado antes da primeira rodada, mapear o assunto como árvore de decisão,
 perguntar só a fronteira, uma rodada numerada de cada vez com a resposta
 recomendada em cada pergunta — e **parar e esperar**.

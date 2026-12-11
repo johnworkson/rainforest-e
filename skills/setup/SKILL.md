@@ -158,7 +158,7 @@ Para mudar uma parte, a portaria de subagente e o que este setup não faz, leia 
 ## Ao ser chamada por /rainforest-mind:setup
 
 Conduza o argumento recebido — ou, se vazio, comece pela pergunta
-"primeira vez ou de novo?" da skill.
+"primeira vez ou de novo?" desta skill.
 
 Comece **sempre** por `node scripts/setup.cjs --plano-entrevista`, que não escreve
 nada. Com `primeira_vez: true`, a skill conduz a entrevista: uma pergunta por vez, e

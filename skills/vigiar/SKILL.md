@@ -51,7 +51,7 @@ não a checada, volte ao passo 2 desta skill com essa conta antes de armar.
 
 ## Ao ser chamada por /rainforest-mind:vigiar
 
-Siga-a para o argumento recebido.
+Siga esta skill para o argumento recebido.
 
 A checagem de arme é
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/vigiar-checar.cjs" --conta <conta>` —
