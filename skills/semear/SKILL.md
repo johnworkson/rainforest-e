@@ -1,7 +1,7 @@
 ---
 name: semear
 description: Use quando o usuário quiser saber o que criar NESTE repositório — skill, agente, hook ou trava. Lê o histórico do que este trabalho já tropeçou (observações, relatórios, ideias abertas) e devolve propostas com a evidência de cada uma. Propõe e para; não executa.
-argument-hint: [vazio olha o projeto atual; ou o slug de outro]
+argument-hint: '[vazio olha o projeto atual; ou o slug de outro]'
 ---
 
 # Semear

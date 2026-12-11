@@ -1,7 +1,7 @@
 ---
 name: setup
 description: Carregue na primeira vez que o rainforest roda numa máquina — conduz a entrevista guiada que monta a pasta de dados e decide o que fica ligado — ou quando o usuário quiser mudar uma peça, por projeto ou para tudo. Também quando o `/saude` acusar que a pasta de dados não existe ou é a do plugin.
-argument-hint: [vazio conduz a entrevista ou mostra o estado; ou "desliga o gate de staging aqui"]
+argument-hint: '[vazio conduz a entrevista ou mostra o estado; ou "desliga o gate de staging aqui"]'
 ---
 
 # Setup

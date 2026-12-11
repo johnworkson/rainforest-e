@@ -1,7 +1,7 @@
 ---
 name: brainstorm
 description: Use quando um trabalho novo entra no fluxo do rainforest-mind e ainda não tem design aprovado — primeiro estágio, antes de qualquer plano ou código.
-argument-hint: [o assunto a decidir — vazio usa o que está na mesa]
+argument-hint: '[o assunto a decidir — vazio usa o que está na mesa]'
 ---
 
 # Brainstorm

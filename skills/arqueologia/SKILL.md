@@ -1,7 +1,7 @@
 ---
 name: arqueologia
 description: Use antes do `brainstorm` quando a área que a demanda toca é código que ninguém daqui escreveu e ainda não tem mapa. Mapeia a FATIA — nunca a base inteira — e grava na pasta de mapas do repo com escala de confiança. Não gera código.
-argument-hint: [a fatia: módulo, rotina, tabela ou processo que a demanda toca]
+argument-hint: '[a fatia: módulo, rotina, tabela ou processo que a demanda toca]'
 ---
 
 # Arqueologia

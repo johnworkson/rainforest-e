@@ -5,7 +5,7 @@ description: >-
   regras do rainforest-mind. Ou conduz a entrevista que captura contexto de um
   repositório antes de gerar a ponte — varredura de fatos, depois responde 4
   perguntas, depois grava bloco em docs/rainforest/projeto.md.
-argument-hint: [caminho do repo — vazio para o repo atual]
+argument-hint: '[caminho do repo — vazio para o repo atual]'
 ---
 
 # Ponte e entrevista

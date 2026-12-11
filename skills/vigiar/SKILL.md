@@ -1,7 +1,7 @@
 ---
 name: vigiar
 description: Use para acompanhar uma conversa de WhatsApp e avisar quando a pessoa responder, sem gastar token esperando. Uma conversa, nesta sessão — não é vigia agendado de `vigias/`.
-argument-hint: <contato> [--conta pessoal|trabalho] [--auto [--chamado <chave>] [--com-aviso|--sem-aviso]]
+argument-hint: '<contato> [--conta pessoal|trabalho] [--auto [--chamado <chave>] [--com-aviso|--sem-aviso]]'
 ---
 
 # Vigiar
