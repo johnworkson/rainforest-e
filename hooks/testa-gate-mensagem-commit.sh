@@ -305,6 +305,46 @@ gate_contendo "git log com redirecionamento antes do commit -> exit 2" 2 "use -F
 gate_contendo "variavel antes do git -> exit 2" 2 "use -F <arquivo>" \
   "$(payload "$R1" Bash $'X=1 git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
 
+echo "== atrito-poda D1(c): leitura do git antes do commit so com opcao da lista branca =="
+gate_contendo "git log --output=x antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git log --output=x && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git diff com abreviacao --outp=x antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git diff --outp=x && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git diff --ext-diff antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git diff --ext-diff && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git show --textconv antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git show --textconv && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --author entre aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --author="Nome <a@b.c>" -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --trailer entre aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --trailer="Co: x" -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "cd com contrabarra dentro das aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'cd "a\\" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git log --oneline -1 antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git log --oneline -1 && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git status --porcelain antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git status --porcelain && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git diff --cached --stat antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git diff --cached --stat && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+
+echo "== atrito-poda D7: o diff e o -F sao do repositorio do cd da cadeia, nao do cwd do evento =="
+# Repo com 5 arquivos e 300 linhas em stage, num diretorio temporario (mktemp -d), fora do worktree.
+D7_POSIX="$(mktemp -d)"; D7="$(cygpath -m "$D7_POSIX" 2>/dev/null || printf '%s' "$D7_POSIX")"
+repo_novo "$D7/repo5"
+for i in 1 2 3 4 5; do
+  for j in $(seq 1 60); do echo "l$j" >> "$D7/repo5/arq$i.txt"; done
+  git -C "$D7/repo5" add "arq$i.txt"
+done
+# Cwd do evento: repo vazio (nada em stage), que o gate lia antes do D7.
+D7_VAZIO="$RAIZ/d7-vazio"; repo_novo "$D7_VAZIO"
+NL=$'\n'
+CMD_D7_SEM_CORPO="cd \"$D7/repo5\" && git commit -q -F - <<'EOF'${NL}Assunto de teste sem ponto${NL}EOF"
+CMD_D7_COM_CORPO="cd \"$D7/repo5\" && git commit -q -F - <<'EOF'${NL}Assunto de teste sem ponto${NL}${NL}Corpo que explica o porque da mudanca.${NL}EOF"
+gate_contendo "cd para repo com 300 linhas em stage, cwd em repo vazio, sem corpo -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7_VAZIO" Bash "$CMD_D7_SEM_CORPO")"
+gate "mesmo cd com corpo -> exit 0" 0 "$(payload "$D7_VAZIO" Bash "$CMD_D7_COM_CORPO")"
+rm -rf "$D7_POSIX"
+
 echo
 echo "== resultado: $ok ok, $falhou falha(s) =="
 [ "$falhou" = 0 ]
