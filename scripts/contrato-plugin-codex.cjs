@@ -162,11 +162,19 @@ function diagnosticarFrontmatter(conteudo) {
     return 'description ausente';
   }
   const desabilitada = campos['disable-model-invocation'] ?? campos.disable_model_invocation;
-  if (desabilitada !== undefined && desabilitada !== false) {
+  if (desabilitada !== undefined && desabilitada !== false && !SKILLS_FORA_DO_MODELO.has(campos.name)) {
     return 'disable-model-invocation deve ser false';
   }
   return null;
 }
+
+// Fork rainforest-e, design atrito-poda (D3, decisão Q88 do Erick, 2026-12-11): skills com zero uso em
+// 31 dias saem da listagem do modelo no Claude Code (`disable-model-invocation: true`) e continuam por
+// `/rainforest-mind:<nome>`. No Codex elas ficam inalcançáveis; o uso medido do Codex era zero. Só estas
+// podem ter a marca; qualquer outra skill com ela segue reprovando.
+const SKILLS_FORA_DO_MODELO = new Set([
+  'analisar', 'divergir', 'enxugar', 'glossario', 'limpar', 'modo-dev', 'montar-corpus', 'ponte', 'regua', 'semear',
+]);
 
 function descobrirSkills(skillsDir) {
   return fs.readdirSync(skillsDir, { withFileTypes: true })

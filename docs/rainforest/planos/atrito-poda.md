@@ -38,7 +38,7 @@ pronto quando: com o payload real que o harness manda para o PreToolUse do Bash,
 
 ### 2. Desligar da listagem as skills e os comandos sem uso [tipo: configurar]
 atende: D3, D4
-arquivos: `skills/analisar/SKILL.md`, `skills/divergir/SKILL.md`, `skills/enxugar/SKILL.md`, `skills/glossario/SKILL.md`, `skills/limpar/SKILL.md`, `skills/modo-dev/SKILL.md`, `skills/montar-corpus/SKILL.md`, `skills/ponte/SKILL.md`, `skills/regua/SKILL.md`, `skills/semear/SKILL.md`, `commands/conta.md`, `commands/foco.md`, `commands/saude.md`, `commands/transferir.md`
+arquivos: `skills/analisar/SKILL.md`, `skills/divergir/SKILL.md`, `skills/enxugar/SKILL.md`, `skills/glossario/SKILL.md`, `skills/limpar/SKILL.md`, `skills/modo-dev/SKILL.md`, `skills/montar-corpus/SKILL.md`, `skills/ponte/SKILL.md`, `skills/regua/SKILL.md`, `skills/semear/SKILL.md`, `commands/conta.md`, `commands/foco.md`, `commands/saude.md`, `commands/transferir.md`, `scripts/contrato-plugin-codex.cjs` (emenda de 2026-12-12: o contrato Codex exigia `disable-model-invocation: false` em toda skill; passa a aceitar a marca só na lista declarada `SKILLS_FORA_DO_MODELO`)
 depende de: nenhuma
 mutacao: n/a
   motivo: uma linha de frontmatter por arquivo; a prova é a listagem real medida na tarefa 3 e o contrato do Codex
