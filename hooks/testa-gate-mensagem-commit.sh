@@ -331,6 +331,12 @@ gate "git status --porcelain antes do commit -> exit 0" 0 \
 gate "git diff --cached --stat antes do commit -> exit 0" 0 \
   "$(payload "$R1" Bash $'git diff --cached --stat && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
 
+echo "== atrito-poda D2 (emenda rodada 3): palavra entre aspas nunca comeca com - =="
+gate_contendo "git commit -F - <<'EOF' && git push origin \"--receive-pack=touch x\" -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push origin "--receive-pack=touch x"\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git add \"--chmod=+x\" a antes do commit por heredoc -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git add "--chmod=+x" a && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+
 echo "== atrito-poda D7: o diff e o -F sao do repositorio do cd da cadeia, nao do cwd do evento =="
 # Repo com 5 arquivos e 300 linhas em stage, dentro da raiz temporaria da bateria (o trap do topo a apaga), fora do worktree.
 D7_POSIX="$RAIZ_POSIX/d7-cheio"; mkdir -p "$D7_POSIX"; D7="$(cygpath -m "$D7_POSIX" 2>/dev/null || printf '%s' "$D7_POSIX")"
@@ -347,6 +353,19 @@ CMD_D7_COM_CORPO="cd \"$D7/repo5\" && git commit -q -F - <<'EOF'${NL}Assunto de 
 gate_contendo "cd para repo com 300 linhas em stage, cwd em repo vazio, sem corpo -> exit 2" 2 "corpo e obrigatorio" \
   "$(payload "$D7_VAZIO" Bash "$CMD_D7_SEM_CORPO")"
 gate "mesmo cd com corpo -> exit 0" 0 "$(payload "$D7_VAZIO" Bash "$CMD_D7_COM_CORPO")"
+# atrito-poda D7 (emenda rodada 3): cd condicional ou inexistente nao e efetivo; cwd = repo de 300 linhas, sem corpo.
+gate_contendo "test -d /nx && cd repo vazio; git commit -m x (cd condicional) -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7/repo5" Bash "test -d /nx && cd \"$D7_VAZIO\"; git commit -m x")"
+gate_contendo "true || cd repo vazio; git commit -m x (cd condicional) -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7/repo5" Bash "true || cd \"$D7_VAZIO\"; git commit -m x")"
+gate_contendo "cd \"/nao/existe\"; git commit -m x (destino inexistente) -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7/repo5" Bash 'cd "/nao/existe"; git commit -m x')"
+gate "cd repo vazio && git commit -m x (cd sem condicao, efetivo) -> exit 0" 0 \
+  "$(payload "$D7/repo5" Bash "cd \"$D7_VAZIO\" && git commit -m x")"
+# -F <arquivo> relativo sob cd: le o arquivo do repositorio do cd (mensagem ruim la), nao o do cwd do evento (mensagem boa em R4).
+printf 'Assunto ruim com ponto.\n\nCorpo.\n' > "$D7_VAZIO/msg.txt"
+gate_contendo "cd repo vazio && git commit -F msg.txt (msg ruim no cd, boa no cwd) -> exit 2" 2 "termina em ponto" \
+  "$(payload "$R4" Bash "cd \"$D7_VAZIO\" && git commit -F msg.txt")"
 rm -rf "$D7_POSIX"
 
 echo
