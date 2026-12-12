@@ -17,24 +17,24 @@ busca:
 - repo | grep -n LINHA0_HEREDOC hooks/*.cjs | só o gate-mensagem-commit.cjs (linhas 215-223) define a lista branca
 - catalogo | pulado: troca de uma regex dentro de um gate existente
 desfecho: estender
-prova: `bash hooks/testa-gate-mensagem-commit.sh`
+prova: `node -e "const r=require('child_process').spawnSync(process.execPath,['hooks/gate-mensagem-commit.cjs'],{input:JSON.stringify({tool_name:'Bash',tool_input:{command:'cd \"C:/x/agent-a1\" && git add a && git commit -q -F - <<\'EOF\'\nAssunto de teste sem ponto\n\nCorpo que explica o porque.\nEOF'},cwd:process.cwd()})});process.exit(r.status)"`
 mutacao:
   arquivo: `hooks/gate-mensagem-commit.cjs`
-  de: `"[A-Za-z0-9_.@+,~%/:=-]+"`
-  para: `"[A-Za-z0-9.@+,~%/:=-]+"`
+  de: `const PALAVRA_LITERAL = "(?:" + PALAVRA_SIMPLES + "|" + PALAVRA_ASPAS + ")";`
+  para: `const PALAVRA_LITERAL = "(?:" + PALAVRA_SIMPLES + ")";`
   bateria: `bash hooks/testa-gate-mensagem-commit.sh`
-  fixture: `hooks/testa-gate-mensagem-commit.sh, seção "atrito-poda D1: formas inertes antes do commit por heredoc", caso "git add com _ no nome do arquivo"`
+  fixture: `hooks/testa-gate-mensagem-commit.sh, seção "atrito-poda D1: formas inertes antes do commit por heredoc", caso "cd entre aspas"`
 Como fazer:
 - Em `hooks/gate-mensagem-commit.cjs` (linhas 215-223), troque a constante e a regex assim, mantendo o comentário de origem e acrescentando a referência a `atrito-poda D1`:
-  - `const PALAVRA_SIMPLES = "[A-Za-z0-9_.@+,~%/:=-]+";` (essa string literal é a da mutação; mantenha-a exatamente assim, numa linha só).
+  - `const PALAVRA_SIMPLES = "[A-Za-z0-9_.@+,~%/:=-]+";` (o `_` já era aceito; entram `@`, `+`, `,`, `~` e `%`).
   - `const PALAVRA_ASPAS` = token entre aspas duplas cujo conteúdo não tem `"`, `$`, crase, `\` nem quebra de linha (em regex: `"[^"$` + crase + `\\\n]*"`).
-  - `const PALAVRA_LITERAL = (?:PALAVRA_SIMPLES|PALAVRA_ASPAS)` montado por concatenação de strings.
+  - `const PALAVRA_LITERAL = "(?:" + PALAVRA_SIMPLES + "|" + PALAVRA_ASPAS + ")";` exatamente assim, numa linha só (é a linha da mutação).
   - Segmentos aceitos antes do commit, cada um seguido de ` && `: `cd PALAVRA`, `git add PALAVRA( PALAVRA)*`, `git (rev-parse|log|status|diff|show)( PALAVRA)*` e exatamente `git branch --show-current`.
   - O resto de `LINHA0_HEREDOC` (o `git commit` com flags, `-F - <<'DELIM'`, e o `&& git push` opcional no fim) fica como está, usando a nova `PALAVRA_LITERAL`; o nome `TOKEN_LITERAL` some do arquivo (o gancho de segredos do tbc-governanca lê `TOKEN... = "..."` como credencial).
 - Na `hooks/testa-gate-mensagem-commit.sh`, depois da seção "gates-sem-ruido D4", uma seção nova `echo "== atrito-poda D1: formas inertes antes do commit por heredoc =="`, no mesmo molde (`gate` e `gate_contendo` com `payload "$R1" Bash $'...'`), com assunto e corpo válidos no heredoc:
   - passam (exit 0): "git add com _ no nome do arquivo" (`git add app/servico_saldos.py tests/test_servico_saldos.py && git commit -q -F - <<'EOF'`); "cd entre aspas" (`cd "C:/Projetos/x/.claude/worktrees/agent-a1" && git add a && git commit -q -F - <<'EOF'`); "git add com caminho entre aspas e parênteses" (`git add "src/app/(app)/x.ts" && git commit -F - <<'EOF'`); "leituras do git antes do commit" (`git rev-parse --show-toplevel && git log --format=%P -1 HEAD && git status --short && git add a && git commit -q -F - <<'EOF'`); "git branch --show-current antes do commit".
   - barram (exit 2, "use -F <arquivo>"): "git branch com nome antes do commit" (`git branch novo && git commit -F - <<'EOF'`); "cd com variável entre aspas" (`cd "$X" && git commit -F - <<'EOF'`); "aspas com crase" (`` cd "`pwd`" && git commit -F - <<'EOF' ``); "git status com pipe" (`git status --short | head && git commit -F - <<'EOF'`); "git log com redirecionamento" (`git log -1 > f && git commit -F - <<'EOF'`); "variável antes do git" (`X=1 git commit -F - <<'EOF'`).
-pronto quando: com o payload real que o harness manda para o PreToolUse do Bash, os 5 comandos legítimos da seção nova passam e os 6 contornos barram, e todos os casos antigos da bateria seguem iguais. Provado por `bash hooks/testa-gate-mensagem-commit.sh` com exit 0 e zero linhas `FALHA`, e pela catraca de mutação acima ficando vermelha no caso "git add com _ no nome do arquivo".
+pronto quando: com o payload real que o harness manda para o PreToolUse do Bash, os 5 comandos legítimos da seção nova passam e os 6 contornos barram, e todos os casos antigos da bateria seguem iguais. Provado por `bash hooks/testa-gate-mensagem-commit.sh` com exit 0 e zero linhas `FALHA`, e pela catraca de mutação acima ficando vermelha no caso "cd entre aspas".
 
 ### 2. Desligar da listagem as skills e os comandos sem uso [tipo: configurar]
 atende: D3, D4
