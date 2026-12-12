@@ -10,7 +10,7 @@ Design: docs/rainforest/design/atrito-poda.md
 ## Tarefas
 
 ### 1. Lista branca do commit por heredoc aceita as três formas inertes [tipo: implementar]
-atende: D1, D2
+atende: D1, D2, D7
 arquivos: `hooks/gate-mensagem-commit.cjs`, `hooks/testa-gate-mensagem-commit.sh`
 depende de: nenhuma
 busca:
@@ -34,16 +34,26 @@ Como fazer:
 - Na `hooks/testa-gate-mensagem-commit.sh`, depois da seção "gates-sem-ruido D4", uma seção nova `echo "== atrito-poda D1: formas inertes antes do commit por heredoc =="`, no mesmo molde (`gate` e `gate_contendo` com `payload "$R1" Bash $'...'`), com assunto e corpo válidos no heredoc:
   - passam (exit 0): "git add com _ no nome do arquivo" (`git add app/servico_saldos.py tests/test_servico_saldos.py && git commit -q -F - <<'EOF'`); "cd entre aspas" (`cd "C:/Projetos/x/.claude/worktrees/agent-a1" && git add a && git commit -q -F - <<'EOF'`); "git add com caminho entre aspas e parênteses" (`git add "src/app/(app)/x.ts" && git commit -F - <<'EOF'`); "leituras do git antes do commit" (`git rev-parse --show-toplevel && git log --format=%P -1 HEAD && git status --short && git add a && git commit -q -F - <<'EOF'`); "git branch --show-current antes do commit".
   - barram (exit 2, "use -F <arquivo>"): "git branch com nome antes do commit" (`git branch novo && git commit -F - <<'EOF'`); "cd com variável entre aspas" (`cd "$X" && git commit -F - <<'EOF'`); "aspas com crase" (`` cd "`pwd`" && git commit -F - <<'EOF' ``); "git status com pipe" (`git status --short | head && git commit -F - <<'EOF'`); "git log com redirecionamento" (`git log -1 > f && git commit -F - <<'EOF'`); "variável antes do git" (`X=1 git commit -F - <<'EOF'`).
-pronto quando: com o payload real que o harness manda para o PreToolUse do Bash, os 5 comandos legítimos da seção nova passam e os 6 contornos barram, e todos os casos antigos da bateria seguem iguais. Provado por `bash hooks/testa-gate-mensagem-commit.sh` com exit 0 e zero linhas `FALHA`, e pela catraca de mutação acima ficando vermelha no caso "cd entre aspas".
+Emenda da revisão (12/12, rodada 2), no mesmo arquivo:
+- Segmento de leitura (`git rev-parse|log|status|diff|show`): cada palavra que começa com `-` só passa se casar exatamente com a lista branca da D1(c) (`-[0-9]+`, `--format=PALAVRA_LITERAL`, `--pretty=PALAVRA_LITERAL`, `--oneline`, `--short`, `--porcelain`, `--porcelain=v[12]`, `--show-toplevel`, `--abbrev-ref`, `--stat`, `--cached`, `--staged`, `--name-only`, `--name-status`, `--ignore-cr-at-eol`, `--`); palavra sem `-` na frente é `PALAVRA_LITERAL`. Uma constante própria para essa lista, com comentário apontando a D1(c).
+- Valor de flag do `git commit` (`-x=VALOR`) volta a `PALAVRA_SIMPLES` (sem aspas).
+- D7: o `cwd` do `diff --cached --numstat` e do `-F <arquivo>` relativo passa a ser o efetivo do segmento do commit, por `cwdPorSegmento` de `hooks/lib/cwd-efetivo.cjs` (veja como o `gate-fechar-issue.cjs` a usa); incerto mantém `ev.cwd`.
+- Casos novos na mesma seção da bateria: barram (exit 2) `git log --output=x`, `git diff --outp=x` (abreviação), `git diff --ext-diff`, `git show --textconv`, `git commit --author="Nome <a@b.c>" -F - <<'EOF'`, `git commit --trailer="Co: x" -F - <<'EOF'` e `cd "a\" && git commit -F - <<'EOF'` (contrabarra dentro das aspas); passam (exit 0) `git log --oneline -1`, `git status --porcelain` e `git diff --cached --stat` antes do commit. D7: um caso com `cwd` num repositório vazio e `cd "<repo temporário com 5 arquivos e 300 linhas staged>" && git commit -q -F - <<'EOF'` com assunto válido e SEM corpo, que deve sair 2 ("corpo e obrigatorio").
+pronto quando: com o payload real que o harness manda para o PreToolUse do Bash, os 5 comandos legítimos da seção nova passam e os 6 contornos barram, os casos da emenda saem como listado, e todos os casos antigos da bateria seguem iguais. Provado por `bash hooks/testa-gate-mensagem-commit.sh` com exit 0 e zero linhas `FALHA`, e pela catraca de mutação acima ficando vermelha no caso "cd entre aspas".
 
 ### 2. Desligar da listagem as skills e os comandos sem uso [tipo: configurar]
 atende: D3, D4
-arquivos: `skills/analisar/SKILL.md`, `skills/divergir/SKILL.md`, `skills/enxugar/SKILL.md`, `skills/glossario/SKILL.md`, `skills/limpar/SKILL.md`, `skills/modo-dev/SKILL.md`, `skills/montar-corpus/SKILL.md`, `skills/ponte/SKILL.md`, `skills/regua/SKILL.md`, `skills/semear/SKILL.md`, `commands/conta.md`, `commands/foco.md`, `commands/saude.md`, `commands/transferir.md`, `scripts/contrato-plugin-codex.cjs` (emenda de 2026-12-12: o contrato Codex exigia `disable-model-invocation: false` em toda skill; passa a aceitar a marca só na lista declarada `SKILLS_FORA_DO_MODELO`)
+arquivos: `skills/analisar/SKILL.md`, `skills/divergir/SKILL.md`, `skills/enxugar/SKILL.md`, `skills/glossario/SKILL.md`, `skills/limpar/SKILL.md`, `scripts/testa-plugin-codex.sh`, `skills/modo-dev/SKILL.md`, `skills/montar-corpus/SKILL.md`, `skills/ponte/SKILL.md`, `skills/regua/SKILL.md`, `skills/semear/SKILL.md`, `commands/conta.md`, `commands/foco.md`, `commands/saude.md`, `commands/transferir.md`, `scripts/contrato-plugin-codex.cjs` (emenda de 2026-12-12: o contrato Codex exigia `disable-model-invocation: false` em toda skill; passa a aceitar a marca só na lista declarada `SKILLS_FORA_DO_MODELO`)
 depende de: nenhuma
-mutacao: n/a
-  motivo: uma linha de frontmatter por arquivo; a prova é a listagem real medida na tarefa 3 e o contrato do Codex
+mutacao:
+  arquivo: `scripts/contrato-plugin-codex.cjs`
+  de: `!SKILLS_FORA_DO_MODELO.has(campos.name)`
+  para: `false`
+  bateria: `bash scripts/testa-plugin-codex.sh`
+  fixture: `scripts/testa-plugin-codex.sh, marcador do caso negativo "skill fora da lista com a marca reprova"`
+Emenda da revisão (12/12, rodada 2): `limpar` e `glossario` perdem a linha `disable-model-invocation: true` e saem de `SKILLS_FORA_DO_MODELO` (ficam 8 skills e 4 comandos, D3). A `testa-plugin-codex.sh` ganha um caso negativo: uma skill fora da lista com `disable-model-invocation: true` faz o contrato reprovar com `disable-model-invocation deve ser false` (por fixture temporária fora do repo, ou por um modo do próprio contrato que valide um frontmatter dado; sem tocar o corpo das skills ancoradas), e o marcador `ok frontmatter negativo: skill fora da lista com a marca reprova` entra na lista de marcadores do wrapper.
 Como fazer: em cada um dos 14 arquivos, acrescente a linha `disable-model-invocation: true` no frontmatter, logo depois da linha `description:` (ou do fim da description, se ela for multilinha), com o mesmo final de linha do arquivo. Não mexa em mais nada (o corpo de `regua`, `modo-dev` e `montar-corpus` tem âncora binária no contrato do Codex). Os agentes `documentador` e `resolvedor-de-build` ficam como estão (D4).
-pronto quando: com o plugin como o Claude Code o lê, os 14 arquivos têm a linha no frontmatter, o frontmatter continua YAML válido e o contrato do Codex passa. Provado por `grep -c "^disable-model-invocation: true" skills/{analisar,divergir,enxugar,glossario,limpar,modo-dev,montar-corpus,ponte,regua,semear}/SKILL.md commands/{conta,foco,saude,transferir}.md` (14 linhas com `:1`), por `node scripts/contrato-plugin-codex.cjs` com exit 0 e por `claude plugin validate .` sem `✘`.
+pronto quando (rodada 2): os 12 arquivos (8 skills, 4 comandos) têm a linha e `limpar`/`glossario` não têm; `bash scripts/testa-plugin-codex.sh` sai 0 com o marcador do caso negativo, e a catraca acima fica vermelha. Rodada 1, para registro: com o plugin como o Claude Code o lê, os 14 arquivos têm a linha no frontmatter, o frontmatter continua YAML válido e o contrato do Codex passa. Provado por `grep -c "^disable-model-invocation: true" skills/{analisar,divergir,enxugar,glossario,limpar,modo-dev,montar-corpus,ponte,regua,semear}/SKILL.md commands/{conta,foco,saude,transferir}.md` (14 linhas com `:1`), por `node scripts/contrato-plugin-codex.cjs` com exit 0 e por `claude plugin validate .` sem `✘`.
 
 ### 3. A listagem real antes e depois [tipo: pesquisar]
 atende: D5
@@ -52,7 +62,7 @@ depende de: 2
 mutacao: n/a
   motivo: medição
 Como fazer: sessão vazia `claude -p "Responda apenas: OK"` com `--setting-sources project,local`, `--settings` só com os plugins de terceiros e `--plugin-dir` no rainforest, saída `stream-json`, lida pelo `ler_sonda.py` de `C:/Projetos/plugins-abc`. "Antes" = o rainforest instalado 2.27.2-e3 (cache); "depois" = este worktree com a tarefa 2 integrada.
-pronto quando: com as duas sessões reais, o relatório mostra skills listadas, comandos `/` e tokens de entrada antes e depois, e as 10 skills desligadas não aparecem na lista `skills` do init da sessão "depois". Provado pela saída do `ler_sonda.py` e por um `grep` dos 10 nomes no init.
+pronto quando (emenda da revisão, 12/12): com as duas sessões reais, os tokens de entrada da sessão "depois" ficam abaixo dos da "antes" (prova principal, determinística) e, numa segunda sessão de cada lado que pede ao modelo para copiar os nomes `rainforest-mind:` da lista de skills que recebeu, os 12 nomes desligados aparecem na "antes" e não aparecem na "depois" (apoio). A lista `skills` do init não serve de prova: ela traz também o que só é invocável por `/`. Os arquivos das sessões ficam em `C:/Projetos/plugins-abc/sondas/atrito-poda-*` (fora do fork). Provado pela saída do `ler_sonda.py` sobre esses arquivos e por um `grep` dos 12 nomes nas listas copiadas.
 
 ### 4. Versão 2.27.2-e4 [tipo: configurar]
 atende: D6
@@ -60,5 +70,5 @@ arquivos: `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `README.md`
 depende de: 1, 2
 mutacao: n/a
   motivo: número de versão; quem confere é o conferir-versao
-Como fazer: `version` `2.27.2-e4` nos dois `plugin.json` e badge `2.27.2--e4` no README; seção `## 2.27.2-e4 — 2026-12-12 (fork rainforest-e)` no CHANGELOG, do ponto de vista de quem usa (o gate de commit aceita nome com `_`, caminho entre aspas e leituras do git antes do commit por heredoc — dos 273 commits barrados em um mês, 235 passariam; 10 skills e 4 comandos sem uso saem da lista do modelo e continuam por `/nome`); linha na tabela do FORK.md com `#?`.
+Como fazer: `version` `2.27.2-e4` nos dois `plugin.json` e badge `2.27.2--e4` no README; seção `## 2.27.2-e4 — 2026-12-12 (fork rainforest-e)` no CHANGELOG, do ponto de vista de quem usa (o gate de commit aceita nome com `_`, caminho entre aspas e leituras do git antes do commit por heredoc — dos 273 commits barrados em um mês, 235 passariam; 8 skills e 4 comandos sem uso saem da lista do modelo e continuam por `/nome`; os números da listagem vêm da medição da tarefa 3, sem afirmação sobre o Codex além do que o contrato faz); linha na tabela do FORK.md com `#?`, depois da linha da `2.27.2-e3` (emenda da revisão, 12/12).
 pronto quando: com a `origin/main` real, `node scripts/conferir-versao.cjs` devolve `ok    versao 2.27.2-e4` e `(origin/main: 2.27.2-e3)`, exit 0.
