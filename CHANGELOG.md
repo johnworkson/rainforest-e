@@ -10,6 +10,13 @@ que existe delas é o commit de release (`git log --grep="^Versao "`), e reescre
 29 releases de memória produziria nota bonita e errada. Versão nova daqui em diante
 entra aqui no mesmo commit que sobe o `version` do `plugin.json`.
 
+## 2.27.2-e4 — 2026-12-12 (fork rainforest-e)
+
+Menos atrito no commit e menos texto fixo em cada sessão.
+
+- **O gate de commit por heredoc aceita as formas inertes que barrava.** Antes de `git commit -F - <<'EOF'` agora passam `cd "caminho com espaço"`, `git add` com `_ @ + , ~ %` no nome ou com caminho entre aspas duplas, e as leituras `git rev-parse`, `log`, `status`, `diff`, `show` e `git branch --show-current`. Aspas com `$`, crase, `\` ou quebra de linha, pipe, redirecionamento e variável continuam barrando com a dica `use -F <arquivo>`. Dos 273 commits barrados em um mês de transcritos, 235 teriam passado.
+- **10 skills e 4 comandos sem uso saem da lista que o modelo lê.** `analisar`, `divergir`, `enxugar`, `glossario`, `limpar`, `modo-dev`, `montar-corpus`, `ponte`, `regua`, `semear` e os comandos `conta`, `foco`, `saude` e `transferir` ganham `disable-model-invocation: true`: nenhum foi usado em 31 dias. Continuam funcionando por `/rainforest-mind:<nome>`; só deixam de ser oferecidos ao modelo. Numa sessão vazia, a lista do rainforest que o modelo enxerga cai de 29 para 15 nomes. No Codex, que só chama skill pelo modelo, essas dez ficam fora de alcance (o contrato aceita a marca só nelas).
+
 ## 2.27.2-e3 — 2026-12-10 (fork rainforest-e)
 
 Consertos baratos do fork: menos processo a cada chamada de ferramenta e a skill no lugar dos atalhos homônimos.
