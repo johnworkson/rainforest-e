@@ -71,7 +71,10 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { caminhoExecutavel } = require(path.join(__dirname, "lib", "resolver-executavel.cjs"));
-const { segmentosComAspas, dialetoDoWrapper, emLeituraAntiga, cwdPorSegmento } = require("./lib/cwd-efetivo.cjs");
+const {
+  segmentosComAspas, dialetoDoWrapper, emLeituraAntiga, cwdPorSegmento,
+  CD, PUSHD, SET_LOCATION, PUSH_LOCATION,
+} = require("./lib/cwd-efetivo.cjs");
 const {
   tokensComAspas, ehComando, posicaoDeComando, textoAPartir, desempacotarWrapperDeString,
 } = require("./lib/tokens-comando.cjs");
@@ -155,12 +158,38 @@ function achaGitCommit(cmd, ferramenta) {
  * segmento que o mapa nao acha, mantem o cwd do evento (o comportamento de antes).
  */
 function cwdDoCommit(cmdParaAnalise, seg, ferramenta, cwdDoEvento) {
-  const mapa = ferramenta === "PowerShell"
+  const ps = ferramenta === "PowerShell";
+  const mapa = ps
     ? cwdPorSegmento(cmdParaAnalise, cwdDoEvento, false, { ferramentaPowerShell: true })
     : cwdPorSegmento(cmdParaAnalise, cwdDoEvento, undefined, { noclobber: true });
   const alvo = seg.trim();
-  const entrada = mapa.find((e) => e.seg.trim() === alvo);
-  return entrada && !entrada.incerto ? entrada.cwd : cwdDoEvento;
+  const k = mapa.findIndex((e) => e.seg.trim() === alvo);
+  if (k < 0) return cwdDoEvento;
+  // atrito-poda D7 (emenda rodada 3): `cd` que só roda sob condição não é efetivo. Os
+  // separadores vêm de `fins` (o `segmentosComAspas` da mesma leitura de `cwdPorSegmento`),
+  // onde `e` é `&&` ou `||`.
+  if (cdCondicionalAntes(cmdParaAnalise, ps, mapa, k)) return cwdDoEvento;
+  const entrada = mapa[k];
+  return !entrada.incerto ? entrada.cwd : cwdDoEvento;
+}
+
+const MOVEDORES_DE_DIRETORIO = [CD, PUSHD, SET_LOCATION, PUSH_LOCATION];
+const ehMovedorDeDiretorio = (texto) => MOVEDORES_DE_DIRETORIO.some((re) => re.test(texto));
+
+/**
+ * atrito-poda D7 (emenda rodada 3): `true` se algum `cd`/`pushd`/`Set-Location`/`Push-Location`
+ * antes do commit (segmento `k` do mapa) vem depois de `&&` ou `||` ligado a um comando que
+ * NAO e outro movedor. Nesse caso o destino e incerto (`test -d x && cd y; git commit`,
+ * `true || cd y; git commit`), e quem chama usa o cwd do evento. A cadeia com `cd` no
+ * comeco (`cd y && git add a && git commit`) nao e condicional: `j` comeca em 1.
+ */
+function cdCondicionalAntes(cmd, ps, mapa, k) {
+  const fins = segmentosComAspas(cmd, false, { ferramentaPowerShell: ps, noclobber: !ps }).fins || [];
+  for (let j = 1; j < k; j += 1) {
+    if (!ehMovedorDeDiretorio(mapa[j].seg)) continue;
+    if (fins[j - 1] === "e" && !ehMovedorDeDiretorio(mapa[j - 1].seg)) return true;
+  }
+  return false;
 }
 
 /**
@@ -233,7 +262,10 @@ function leFlagsCommit(argsToks) {
 // duplas sem `"`, `$`, crase, `\` nem quebra de linha; o delimitador e um nome
 // simples entre aspas simples.
 const PALAVRA_SIMPLES = "[A-Za-z0-9_.@+,~%/:=-]+";
-const PALAVRA_ASPAS = "\"[^\"$`\\\\\\n]*\"";
+// atrito-poda D2 (emenda rodada 3): palavra entre aspas nunca começa com `-`, em nenhum
+// lugar da lista branca. O shell tira as aspas, e `"--receive-pack=x"` chegaria ao git
+// como opção (`git push origin "--receive-pack=touch x"` passava).
+const PALAVRA_ASPAS = "\"(?!-)[^\"$`\\\\\\n]*\"";
 const PALAVRA_LITERAL = "(?:" + PALAVRA_SIMPLES + "|" + PALAVRA_ASPAS + ")";
 // atrito-poda D1(c): opção de leitura do git (segmento `git rev-parse|log|status|diff|show`
 // antes do commit) só passa se casar EXATAMENTE com esta lista branca, tirada das leituras
@@ -248,10 +280,9 @@ const OPCOES_DE_LEITURA = [
   "--ignore-cr-at-eol", "--",
 ];
 // Palavra de leitura: opção da lista branca, ou palavra sem `-` na frente (literal). Entre
-// aspas, o `-` é proibido logo depois da aspa: o shell tira as aspas, e `"--output=x"`
-// chegaria ao git como `--output=x` (achado da revisão de segurança de 12/12).
-const PALAVRA_ASPAS_SEM_OPCAO = "\"(?!-)[^\"$`\\\\\\n]*\"";
-const PALAVRA_DE_LEITURA = `(?:${OPCOES_DE_LEITURA.join("|")}|(?!-)${PALAVRA_SIMPLES}|${PALAVRA_ASPAS_SEM_OPCAO})`;
+// aspas vale o `(?!-)` de `PALAVRA_ASPAS` (`"--output=x"` chegaria ao git como `--output=x`,
+// achado da revisão de segurança de 12/12).
+const PALAVRA_DE_LEITURA = `(?:${OPCOES_DE_LEITURA.join("|")}|(?!-)${PALAVRA_SIMPLES}|${PALAVRA_ASPAS})`;
 const LINHA0_HEREDOC = new RegExp(
   `^(?:(?:cd ${PALAVRA_LITERAL}|git add ${PALAVRA_LITERAL}(?: ${PALAVRA_LITERAL})*|` +
   `git (?:rev-parse|log|status|diff|show)(?: ${PALAVRA_DE_LEITURA})*|git branch --show-current) && )*` +
