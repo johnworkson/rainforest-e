@@ -32,8 +32,8 @@
     ],
     "tarefas_ok": 4,
     "tarefas": 4,
-    "comando": "bash hooks/testa-gate-mensagem-commit.sh; bash scripts/testa-plugin-codex.sh; node scripts/conferir-versao.cjs",
-    "saida": "== resultado: 114 ok, 0 falha(s) ==; codex exit 0; ok versao 2.27.2-e4 (origin/main: 2.27.2-e3)",
+    "comando": "varrer-baterias (322 baterias: 161 + 162 restantes por --so no Git Bash)",
+    "saida": "316 verdes; 6 vermelhas = Issue #17, falham igual na base f939352f",
     "mutacao": [
       {
         "tarefa": 1,
@@ -42,8 +42,8 @@
       },
       {
         "tarefa": 2,
-        "resultado": "n/a",
-        "motivo": "uma linha de frontmatter por arquivo; prova pela listagem real (tarefa 3) e contrato Codex"
+        "resultado": "vermelho",
+        "fixture": "ok frontmatter negativo: skill fora da lista com a marca reprova"
       },
       {
         "tarefa": 3,
@@ -56,16 +56,17 @@
         "motivo": "número de versão; confere o conferir-versao"
       }
     ],
+    "reaberturas": 2,
+    "em_voo": [],
     "reaberto_por": {
       "estagio": "revisar",
       "data": "2026-12-12"
-    },
-    "reaberturas": 1
+    }
   },
   "revisar": {
     "status": "reprovado",
     "snapshot": {
-      "head": "2801f3022df7753281ed24410d5a3f5c01e0a6b8",
+      "head": "bd20fd2068aa2f858a26739290e52558b6c8a65b",
       "caminhos_sujos": [
         "docs/rainforest/estado/atrito-poda.json"
       ]
@@ -73,23 +74,37 @@
     "vereditos": [
       {
         "agente": "rainforest-mind:revisor",
-        "agente_id": "a2691e1f96ebd6f10",
+        "agente_id": "a4d6f9ff1f6bc7b28",
         "veredito": "reprovado",
         "em": "2026-12-12",
-        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a2691e1f96ebd6f10.jsonl"
+        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a4d6f9ff1f6bc7b28.jsonl"
       }
     ],
     "em_voo": [
       {
         "agente": "revisor",
-        "tarefa": "revisao atrito-poda",
+        "tarefa": "revisao atrito-poda r2",
         "desde": "2026-12-12",
         "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e"
       }
     ],
     "em": "2026-12-12",
-    "achados": 8,
-    "tentativas": 1
+    "achados": 6,
+    "tentativas": 2,
+    "voltas": [
+      {
+        "volta": 1,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a2691e1f96ebd6f10",
+            "veredito": "reprovado",
+            "em": "2026-12-12",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a2691e1f96ebd6f10.jsonl"
+          }
+        ]
+      }
+    ]
   },
   "verificar": {
     "status": "pendente"
