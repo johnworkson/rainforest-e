@@ -1,6 +1,5 @@
 ---
 description: Estado da conversa e do foco ativo, ou declara/troca/conclui foco
-disable-model-invocation: true
 argument-hint: [novo foco | trocar <frente> | concluir | vazio para estado]
 ---
 
