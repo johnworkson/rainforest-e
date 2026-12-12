@@ -332,8 +332,8 @@ gate "git diff --cached --stat antes do commit -> exit 0" 0 \
   "$(payload "$R1" Bash $'git diff --cached --stat && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
 
 echo "== atrito-poda D7: o diff e o -F sao do repositorio do cd da cadeia, nao do cwd do evento =="
-# Repo com 5 arquivos e 300 linhas em stage, num diretorio temporario (mktemp -d), fora do worktree.
-D7_POSIX="$(mktemp -d)"; D7="$(cygpath -m "$D7_POSIX" 2>/dev/null || printf '%s' "$D7_POSIX")"
+# Repo com 5 arquivos e 300 linhas em stage, dentro da raiz temporaria da bateria (o trap do topo a apaga), fora do worktree.
+D7_POSIX="$RAIZ_POSIX/d7-cheio"; mkdir -p "$D7_POSIX"; D7="$(cygpath -m "$D7_POSIX" 2>/dev/null || printf '%s' "$D7_POSIX")"
 repo_novo "$D7/repo5"
 for i in 1 2 3 4 5; do
   for j in $(seq 1 60); do echo "l$j" >> "$D7/repo5/arq$i.txt"; done
