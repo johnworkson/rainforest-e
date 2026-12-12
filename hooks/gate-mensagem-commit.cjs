@@ -247,8 +247,11 @@ const OPCOES_DE_LEITURA = [
   "--abbrev-ref", "--stat", "--cached", "--staged", "--name-only", "--name-status",
   "--ignore-cr-at-eol", "--",
 ];
-// Palavra de leitura: opção da lista branca, ou palavra sem `-` na frente (literal).
-const PALAVRA_DE_LEITURA = `(?:${OPCOES_DE_LEITURA.join("|")}|(?!-)${PALAVRA_LITERAL})`;
+// Palavra de leitura: opção da lista branca, ou palavra sem `-` na frente (literal). Entre
+// aspas, o `-` é proibido logo depois da aspa: o shell tira as aspas, e `"--output=x"`
+// chegaria ao git como `--output=x` (achado da revisão de segurança de 12/12).
+const PALAVRA_ASPAS_SEM_OPCAO = "\"(?!-)[^\"$`\\\\\\n]*\"";
+const PALAVRA_DE_LEITURA = `(?:${OPCOES_DE_LEITURA.join("|")}|(?!-)${PALAVRA_SIMPLES}|${PALAVRA_ASPAS_SEM_OPCAO})`;
 const LINHA0_HEREDOC = new RegExp(
   `^(?:(?:cd ${PALAVRA_LITERAL}|git add ${PALAVRA_LITERAL}(?: ${PALAVRA_LITERAL})*|` +
   `git (?:rev-parse|log|status|diff|show)(?: ${PALAVRA_DE_LEITURA})*|git branch --show-current) && )*` +
