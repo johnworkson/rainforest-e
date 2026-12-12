@@ -213,13 +213,18 @@ function leFlagsCommit(argsToks) {
 }
 
 // Lista branca da primeira linha de um commit por heredoc (gates-sem-ruido D4,
-// rodada 4 do revisar). Tokens literais, sem aspa, `$`, crase nem `\`; o
-// delimitador e um nome simples entre aspas simples.
-const TOKEN_LITERAL = "[A-Za-z0-9._/:=-]+";
+// rodada 4 do revisar; atrito-poda D1 acrescenta as formas inertes). Palavra
+// literal: simples (sem `$`, crase, `\`, `;`, `|`, `<`, `>`) ou entre aspas
+// duplas sem `"`, `$`, crase, `\` nem quebra de linha; o delimitador e um nome
+// simples entre aspas simples.
+const PALAVRA_SIMPLES = "[A-Za-z0-9_.@+,~%/:=-]+";
+const PALAVRA_ASPAS = "\"[^\"$`\\\\\\n]*\"";
+const PALAVRA_LITERAL = "(?:" + PALAVRA_SIMPLES + "|" + PALAVRA_ASPAS + ")";
 const LINHA0_HEREDOC = new RegExp(
-  `^(?:(?:cd|git add) ${TOKEN_LITERAL}(?: ${TOKEN_LITERAL})* && )*` +
-  `git commit(?: -[A-Za-z-]+(?:=${TOKEN_LITERAL})?)* -F - <<(-?)(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")` +
-  `(?: && git push(?: ${TOKEN_LITERAL})*)?$`
+  `^(?:(?:cd ${PALAVRA_LITERAL}|git add ${PALAVRA_LITERAL}(?: ${PALAVRA_LITERAL})*|` +
+  `git (?:rev-parse|log|status|diff|show)(?: ${PALAVRA_LITERAL})*|git branch --show-current) && )*` +
+  `git commit(?: -[A-Za-z-]+(?:=${PALAVRA_LITERAL})?)* -F - <<(-?)(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")` +
+  `(?: && git push(?: ${PALAVRA_LITERAL})*)?$`
 );
 
 /**
