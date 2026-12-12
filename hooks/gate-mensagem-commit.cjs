@@ -71,7 +71,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { caminhoExecutavel } = require(path.join(__dirname, "lib", "resolver-executavel.cjs"));
-const { segmentosComAspas, dialetoDoWrapper, emLeituraAntiga } = require("./lib/cwd-efetivo.cjs");
+const { segmentosComAspas, dialetoDoWrapper, emLeituraAntiga, cwdPorSegmento } = require("./lib/cwd-efetivo.cjs");
 const {
   tokensComAspas, ehComando, posicaoDeComando, textoAPartir, desempacotarWrapperDeString,
 } = require("./lib/tokens-comando.cjs");
@@ -143,9 +143,24 @@ function achaGitCommit(cmd, ferramenta) {
   // Na leitura antiga (D4), sem o PowerShell, como a base.
   for (const seg of segmentosComAspas(cmd, ferramenta === "PowerShell" && !emLeituraAntiga())) {
     const g = analisaSegmentoCommit(seg, ferramenta);
-    if (g) return g;
+    if (g) return { ...g, seg };
   }
   return null;
+}
+
+/**
+ * atrito-poda D7: o cwd EFETIVO do segmento do `git commit` (o `cd` que vem antes
+ * na cadeia vale), para o `diff --cached` e para o `-F <arquivo>` relativo. Mesma
+ * conta de `hooks/gate-fechar-issue.cjs` (`cwdPorSegmento`). Destino incerto, ou
+ * segmento que o mapa nao acha, mantem o cwd do evento (o comportamento de antes).
+ */
+function cwdDoCommit(cmdParaAnalise, seg, ferramenta, cwdDoEvento) {
+  const mapa = ferramenta === "PowerShell"
+    ? cwdPorSegmento(cmdParaAnalise, cwdDoEvento, false, { ferramentaPowerShell: true })
+    : cwdPorSegmento(cmdParaAnalise, cwdDoEvento, undefined, { noclobber: true });
+  const alvo = seg.trim();
+  const entrada = mapa.find((e) => e.seg.trim() === alvo);
+  return entrada && !entrada.incerto ? entrada.cwd : cwdDoEvento;
 }
 
 /**
@@ -220,10 +235,24 @@ function leFlagsCommit(argsToks) {
 const PALAVRA_SIMPLES = "[A-Za-z0-9_.@+,~%/:=-]+";
 const PALAVRA_ASPAS = "\"[^\"$`\\\\\\n]*\"";
 const PALAVRA_LITERAL = "(?:" + PALAVRA_SIMPLES + "|" + PALAVRA_ASPAS + ")";
+// atrito-poda D1(c): opção de leitura do git (segmento `git rev-parse|log|status|diff|show`
+// antes do commit) só passa se casar EXATAMENTE com esta lista branca, tirada das leituras
+// medidas. Lista branca e não de proibidas: o git aceita abreviação de opção longa
+// (`--outp=x` é `--output=x`), e `--output` grava arquivo, `--ext-diff` e `--textconv`
+// rodam programa. Cada entrada casa a palavra inteira (o espaço ou o ` && ` depois dela
+// é exigido pela regex de fora).
+const OPCOES_DE_LEITURA = [
+  "-[0-9]+", `--format=${PALAVRA_LITERAL}`, `--pretty=${PALAVRA_LITERAL}`,
+  "--oneline", "--short", "--porcelain", "--porcelain=v[12]", "--show-toplevel",
+  "--abbrev-ref", "--stat", "--cached", "--staged", "--name-only", "--name-status",
+  "--ignore-cr-at-eol", "--",
+];
+// Palavra de leitura: opção da lista branca, ou palavra sem `-` na frente (literal).
+const PALAVRA_DE_LEITURA = `(?:${OPCOES_DE_LEITURA.join("|")}|(?!-)${PALAVRA_LITERAL})`;
 const LINHA0_HEREDOC = new RegExp(
   `^(?:(?:cd ${PALAVRA_LITERAL}|git add ${PALAVRA_LITERAL}(?: ${PALAVRA_LITERAL})*|` +
-  `git (?:rev-parse|log|status|diff|show)(?: ${PALAVRA_LITERAL})*|git branch --show-current) && )*` +
-  `git commit(?: -[A-Za-z-]+(?:=${PALAVRA_LITERAL})?)* -F - <<(-?)(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")` +
+  `git (?:rev-parse|log|status|diff|show)(?: ${PALAVRA_DE_LEITURA})*|git branch --show-current) && )*` +
+  `git commit(?: -[A-Za-z-]+(?:=${PALAVRA_SIMPLES})?)* -F - <<(-?)(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")` +
   `(?: && git push(?: ${PALAVRA_LITERAL})*)?$`
 );
 
@@ -343,9 +372,11 @@ function main() {
   }
 
   const cwdDoEvento = ev.cwd || process.cwd();
+  // atrito-poda D7: o repositório do commit é o do `cd` da cadeia, não o do evento.
+  const cwdDoRepo = cwdDoCommit(cmdParaAnalise, achado.seg, ev.tool_name, cwdDoEvento);
   const partes = [...mParts];
   if (fFile !== null && fFile !== "-") {
-    const caminho = path.isAbsolute(fFile) ? fFile : path.join(cwdDoEvento, fFile);
+    const caminho = path.isAbsolute(fFile) ? fFile : path.join(cwdDoRepo, fFile);
     let conteudo;
     try {
       conteudo = fs.readFileSync(caminho, "utf8");
@@ -369,12 +400,12 @@ function main() {
   }
   if (assunto.endsWith(".")) bloqueia("assunto termina em ponto final");
 
-  const numstatRaw = git(cwdDoEvento, ["diff", "--cached", "--numstat"]);
+  const numstatRaw = git(cwdDoRepo, ["diff", "--cached", "--numstat"]);
   if (numstatRaw === null) {
     // Sem resposta do git: ou o cwd nao e repo (silencioso — nao ha o que
     // avisar), ou o proprio git esta quebrado (avisa e libera mesmo assim).
-    if (git(cwdDoEvento, ["--version"]) === null && git(process.cwd(), ["--version"]) === null) {
-      process.stderr.write(`[gate-mensagem-commit] git nao respondeu para '${cwdDoEvento}' — gate INATIVO nesta chamada.\n`);
+    if (git(cwdDoRepo, ["--version"]) === null && git(process.cwd(), ["--version"]) === null) {
+      process.stderr.write(`[gate-mensagem-commit] git nao respondeu para '${cwdDoRepo}' — gate INATIVO nesta chamada.\n`);
     }
     process.exit(0);
   }
