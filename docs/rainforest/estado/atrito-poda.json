@@ -32,8 +32,8 @@
     ],
     "tarefas_ok": 4,
     "tarefas": 4,
-    "comando": "varrer-baterias (322 baterias: 161 + 162 restantes por --so no Git Bash)",
-    "saida": "316 verdes; 6 vermelhas = Issue #17, falham igual na base f939352f",
+    "comando": "varrer-baterias por --so, 322 baterias, Git Bash, 4 em paralelo",
+    "saida": "316 verdes; 6 vermelhas = Issue #17, iguais na base f939352f",
     "mutacao": [
       {
         "tarefa": 1,
@@ -56,7 +56,7 @@
         "motivo": "número de versão; confere o conferir-versao"
       }
     ],
-    "reaberturas": 2,
+    "reaberturas": 3,
     "em_voo": [],
     "reaberto_por": {
       "estagio": "revisar",
@@ -66,7 +66,7 @@
   "revisar": {
     "status": "reprovado",
     "snapshot": {
-      "head": "bd20fd2068aa2f858a26739290e52558b6c8a65b",
+      "head": "349716d86c151ea0555d9858cc3b37e9a9011e57",
       "caminhos_sujos": [
         "docs/rainforest/estado/atrito-poda.json"
       ]
@@ -74,23 +74,23 @@
     "vereditos": [
       {
         "agente": "rainforest-mind:revisor",
-        "agente_id": "a4d6f9ff1f6bc7b28",
+        "agente_id": "a948f23d5f4bb4eac",
         "veredito": "reprovado",
         "em": "2026-12-12",
-        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a4d6f9ff1f6bc7b28.jsonl"
+        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a948f23d5f4bb4eac.jsonl"
       }
     ],
     "em_voo": [
       {
         "agente": "revisor",
-        "tarefa": "revisao atrito-poda r2",
+        "tarefa": "revisao atrito-poda r3",
         "desde": "2026-12-12",
         "sessao": "05aba3db-bca0-5890-a5d3-3c688d3a855e"
       }
     ],
     "em": "2026-12-12",
     "achados": 6,
-    "tentativas": 2,
+    "tentativas": 3,
     "voltas": [
       {
         "volta": 1,
@@ -101,6 +101,18 @@
             "veredito": "reprovado",
             "em": "2026-12-12",
             "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a2691e1f96ebd6f10.jsonl"
+          }
+        ]
+      },
+      {
+        "volta": 2,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "a4d6f9ff1f6bc7b28",
+            "veredito": "reprovado",
+            "em": "2026-12-12",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a4d6f9ff1f6bc7b28.jsonl"
           }
         ]
       }
