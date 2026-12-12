@@ -1,6 +1,7 @@
 ---
 name: enxugar
 description: Análise de código morto, inflação e abstração não usada — dois modos, mesmo método. Revisa um diff ou audita o repo inteiro, listando (nunca aplicando) o que pode sair.
+disable-model-invocation: true
 ---
 
 # Enxugar

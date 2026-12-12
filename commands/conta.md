@@ -1,5 +1,6 @@
 ---
 description: Mostra a conta em uso de cada pasta do Claude Code e troca a pasta de conta na mão
+disable-model-invocation: true
 argument-hint: [status | pessoal | trabalho [--pasta trabalho|pessoal] | preparar pessoal|trabalho [--refazer] | agendar [--imprimir] | desagendar | unificar [--aplicar] [--profile <arquivo>]]
 ---
 

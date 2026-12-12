@@ -171,8 +171,12 @@
     "head": "1a3f2b0f55c6788b36c42a34aad13dafa082025f"
   },
   "fechar": {
-    "status": "pendente",
-    "em": "2026-12-11"
+    "status": "ok",
+    "em": "2026-12-11",
+    "acao": "merge",
+    "pr": "https://github.com/johnworkson/rainforest-e/pull/18",
+    "merge": "fc5337296acbe27c90d202a61cccef2219c8b372",
+    "plugin": "2.27.2-e3 instalado"
   },
   "reaberturas": [
     {
