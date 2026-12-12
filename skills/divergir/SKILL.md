@@ -1,6 +1,7 @@
 ---
 name: divergir
 description: Use ANTES do `brainstorm`, quando o espaço de decisão é largo e a primeira ideia já está ancorando a conversa — "qual desses caminhos", nomear, desenhar superfície de API, bug difuso. Dispara N frames isolados em paralelo, depois um crítico separado. Devolve material para decidir; não decide e não gera código.
+disable-model-invocation: true
 ---
 
 # Divergir
