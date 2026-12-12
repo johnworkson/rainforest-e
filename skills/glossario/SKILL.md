@@ -1,7 +1,6 @@
 ---
 name: glossario
 description: Propõe, migra ou lista verbetes do GLOSSARIO.md; grava só com aprovação do Luís
-disable-model-invocation: true
 ---
 
 # Glossário
