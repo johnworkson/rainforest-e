@@ -21,7 +21,7 @@
     "em": "2026-12-12"
   },
   "executar": {
-    "status": "parcial",
+    "status": "ok",
     "catraca_mutacao": "2026-12-14",
     "em": "2026-12-14",
     "integradas": [
@@ -32,8 +32,8 @@
     ],
     "tarefas_ok": 4,
     "tarefas": 4,
-    "comando": "varrer-baterias por --so, 322 baterias, Git Bash, 4 em paralelo; reexecução isolada das 2 instáveis",
-    "saida": "314 verdes; 6 vermelhas = Issue #17 (iguais na base); testa-abertura-grava-servidas e testa-aviso-duplicata vermelhas sob carga, verdes sozinhas (57/0 e 30/0)",
+    "comando": "bash hooks/testa-gate-mensagem-commit.sh; bash scripts/testa-sandbox-com-trap.sh",
+    "saida": "180 ok, 0 falha(s); 232 ok, 0 falha(s)",
     "mutacao": [
       {
         "tarefa": 1,
@@ -60,9 +60,9 @@
     "em_voo": []
   },
   "revisar": {
-    "status": "pendente",
+    "status": "ok",
     "snapshot": {
-      "head": "d253b581dd7eef91b8f137c5213dfb4822d6fa21",
+      "head": "15a41c72fa7d5159477e61ab7db9dfb816c239a9",
       "caminhos_sujos": [
         "docs/rainforest/estado/atrito-poda.json"
       ]
@@ -70,15 +70,15 @@
     "vereditos": [
       {
         "agente": "rainforest-mind:revisor",
-        "agente_id": "afd52e53e731c6eff",
+        "agente_id": "a3b80853172274df2",
         "veredito": "ok",
         "em": "2026-12-14",
-        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-afd52e53e731c6eff.jsonl"
+        "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a3b80853172274df2.jsonl"
       }
     ],
     "em_voo": [],
     "em": "2026-12-14",
-    "achados": 5,
+    "achados": 2,
     "voltas": [
       {
         "volta": 1,
@@ -115,6 +115,18 @@
             "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-a948f23d5f4bb4eac.jsonl"
           }
         ]
+      },
+      {
+        "volta": 4,
+        "vereditos": [
+          {
+            "agente": "rainforest-mind:revisor",
+            "agente_id": "afd52e53e731c6eff",
+            "veredito": "ok",
+            "em": "2026-12-14",
+            "transcrito": "~/.claude/projects/C--tools-rainforest-e-wt-faxina/05aba3db-bca0-5890-a5d3-3c688d3a855e/subagents/agent-afd52e53e731c6eff.jsonl"
+          }
+        ]
       }
     ],
     "rodadas_extra": [
@@ -123,8 +135,8 @@
         "em": "2026-12-14"
       }
     ],
-    "base": "f939352f",
-    "head": "d253b581"
+    "base": "d253b581",
+    "head": "15a41c72"
   },
   "verificar": {
     "status": "pendente",

@@ -33,8 +33,8 @@
  * Sem nenhuma fonte de mensagem (nem `-m`, nem `-F`, nem flag de reuso)
  * tambem e nao-resolvivel. `--amend`, `--no-edit`, `-C <rev>` (reusa
  * mensagem) e `-c <rev>` (reusa e edita) pulam a checagem — a mensagem
- * ja existe em outro commit —, salvo `-F -` por heredoc, que e checado
- * antes desse desvio (atrito-poda, 4a rodada).
+ * ja existe em outro commit —, salvo `-F -` por heredoc: com `--amend` ele
+ * barra antes desse desvio (atrito-poda, 4a rodada).
  *
  * ESCOPO/DETECCAO: reaproveita `hooks/lib/tokens-comando.cjs` e
  * `hooks/lib/cwd-efetivo.cjs` (os mesmos modulos de `gate-staging-total.cjs`)
