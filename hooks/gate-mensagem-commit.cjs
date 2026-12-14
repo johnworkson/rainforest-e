@@ -185,9 +185,16 @@ const ehMovedorDeDiretorio = (texto) => MOVEDORES_DE_DIRETORIO.some((re) => re.t
  */
 function cdCondicionalAntes(cmd, ps, mapa, k) {
   const fins = segmentosComAspas(cmd, false, { ferramentaPowerShell: ps, noclobber: !ps }).fins || [];
-  for (let j = 1; j < k; j += 1) {
+  // atrito-poda D7 (4ª rodada, 14/12): `cd` separado do commit por `;` ou quebra de linha
+  // (fins ";") só roda sob condição. Com `&&` depois do `cd` o commit só roda se o `cd` deu
+  // certo, então o `cd` é efetivo. Desvio: `fins` não distingue `&&` de `||` (os dois são
+  // "e"), então qualquer `||` no comando torna o `cd` incerto (`true || cd x && git commit`
+  // roda o commit no cwd do evento, se o `true` der certo).
+  const temOu = cmd.includes("||");
+  for (let j = 0; j < k; j += 1) {
     if (!ehMovedorDeDiretorio(mapa[j].seg)) continue;
-    if (fins[j - 1] === "e" && !ehMovedorDeDiretorio(mapa[j - 1].seg)) return true;
+    if (temOu) return true;
+    for (let t = j; t < k; t += 1) if (fins[t] === ";") return true;
   }
   return false;
 }
@@ -283,11 +290,24 @@ const OPCOES_DE_LEITURA = [
 // aspas vale o `(?!-)` de `PALAVRA_ASPAS` (`"--output=x"` chegaria ao git como `--output=x`,
 // achado da revisão de segurança de 12/12).
 const PALAVRA_DE_LEITURA = `(?:${OPCOES_DE_LEITURA.join("|")}|(?!-)${PALAVRA_SIMPLES}|${PALAVRA_ASPAS})`;
+// atrito-poda D2 (4ª rodada, 14/12): opções do `git commit` antes do `-F -`. Lista branca
+// (o git aceita abreviação de opção longa: `--fix=HEAD` é `--fixup=HEAD`), então o que não
+// está aqui barra. `--trailer`, `--squash`, `--fixup`, `--template`, `--cleanup`, `--amend` e
+// `--no-verify` mudam ou pulam a checagem da mensagem; por isso ficam de fora.
+const OPCOES_DE_COMMIT = [
+  "-q", "--quiet", "-s", "--signoff", "-a", "--all", "--allow-empty", `--author=${PALAVRA_SIMPLES}`,
+];
+// atrito-poda D2 (4ª rodada, 14/12): argumentos do `&& git push` no fim do comando. Palavra
+// sem `-` na frente, ou exatamente `-u`, `--set-upstream`, `--force-with-lease` e `-q`.
+// Palavra com `+` na frente é refspec de push forçado e barra. Entre aspas vale a mesma
+// regra: `(?![-+])` no lugar do `(?!-)` de `PALAVRA_ASPAS`.
+const ARGS_DE_PUSH = "(?:-u|--set-upstream|--force-with-lease|-q|(?![-+])" + PALAVRA_SIMPLES +
+  "|\"(?![-+])[^\"$`\\\\\\n]*\")";
 const LINHA0_HEREDOC = new RegExp(
   `^(?:(?:cd ${PALAVRA_LITERAL}|git add ${PALAVRA_LITERAL}(?: ${PALAVRA_LITERAL})*|` +
   `git (?:rev-parse|log|status|diff|show)(?: ${PALAVRA_DE_LEITURA})*|git branch --show-current) && )*` +
-  `git commit(?: -[A-Za-z-]+(?:=${PALAVRA_SIMPLES})?)* -F - <<(-?)(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")` +
-  `(?: && git push(?: ${PALAVRA_LITERAL})*)?$`
+  `git commit(?: (?:${OPCOES_DE_COMMIT.join("|")}))* -F - <<(-?)(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")` +
+  `(?: && git push(?: ${ARGS_DE_PUSH})*)?$`
 );
 
 /**
@@ -393,17 +413,19 @@ function main() {
   if (!achado) process.exit(0); // comando sem `git commit`
 
   const { mParts, fFile, reusaMensagem } = leFlagsCommit(desmontarFlagsCurtas(achado.argsToks));
-  if (reusaMensagem) process.exit(0); // --amend/--no-edit/-C/-c: mensagem ja existe
 
   // `-F -<<EOF` colado vira o arquivo `-<<EOF`, que nao existe, e o gate saia
   // INATIVO (rodada 4 do revisar): stdin disfarcado de arquivo barra.
   if (typeof fFile === "string" && fFile.startsWith("-<")) {
     bloqueia("mensagem via `-F -` (stdin) ou heredoc nao e resolvivel por este gate — use -F <arquivo>");
   }
+  // atrito-poda D2 (4ª rodada): o `-F -` é checado ANTES do desvio de reuso, senão
+  // `git commit --amend -F - <<'EOF'` saia 0 sem ler o stdin.
   const mensagemHeredoc = fFile === "-" ? mensagemDeHeredoc(cmd) : null;
   if (fFile === "-" && mensagemHeredoc === null) {
     bloqueia("mensagem via `-F -` (stdin) ou heredoc nao e resolvivel por este gate — use -F <arquivo>");
   }
+  if (reusaMensagem) process.exit(0); // --amend/--no-edit/-C/-c: mensagem ja existe
 
   const cwdDoEvento = ev.cwd || process.cwd();
   // atrito-poda D7: o repositório do commit é o do `cd` da cadeia, não o do evento.
