@@ -32,8 +32,9 @@
  * com exit 2 pedindo `-F <arquivo>`.
  * Sem nenhuma fonte de mensagem (nem `-m`, nem `-F`, nem flag de reuso)
  * tambem e nao-resolvivel. `--amend`, `--no-edit`, `-C <rev>` (reusa
- * mensagem) e `-c <rev>` (reusa e edita) pulam toda checagem — a mensagem
- * ja existe em outro commit.
+ * mensagem) e `-c <rev>` (reusa e edita) pulam a checagem — a mensagem
+ * ja existe em outro commit —, salvo `-F -` por heredoc, que e checado
+ * antes desse desvio (atrito-poda, 4a rodada).
  *
  * ESCOPO/DETECCAO: reaproveita `hooks/lib/tokens-comando.cjs` e
  * `hooks/lib/cwd-efetivo.cjs` (os mesmos modulos de `gate-staging-total.cjs`)
@@ -177,11 +178,11 @@ const MOVEDORES_DE_DIRETORIO = [CD, PUSHD, SET_LOCATION, PUSH_LOCATION];
 const ehMovedorDeDiretorio = (texto) => MOVEDORES_DE_DIRETORIO.some((re) => re.test(texto));
 
 /**
- * atrito-poda D7 (emenda rodada 3): `true` se algum `cd`/`pushd`/`Set-Location`/`Push-Location`
- * antes do commit (segmento `k` do mapa) vem depois de `&&` ou `||` ligado a um comando que
- * NAO e outro movedor. Nesse caso o destino e incerto (`test -d x && cd y; git commit`,
- * `true || cd y; git commit`), e quem chama usa o cwd do evento. A cadeia com `cd` no
- * comeco (`cd y && git add a && git commit`) nao e condicional: `j` comeca em 1.
+ * atrito-poda D7 (4a rodada): `true` se algum `cd`/`pushd`/`Set-Location`/`Push-Location`
+ * antes do commit (segmento `k` do mapa) esta separado do commit por `;` ou quebra de linha,
+ * ou se o comando tem `||`. Nesses casos o commit pode rodar sem o `cd` ter dado certo, o
+ * destino e incerto e quem chama usa o cwd do evento (o comportamento da base). Com `&&` do
+ * `cd` ate o commit (`git status && cd y && git commit`), o `cd` e efetivo.
  */
 function cdCondicionalAntes(cmd, ps, mapa, k) {
   const fins = segmentosComAspas(cmd, false, { ferramentaPowerShell: ps, noclobber: !ps }).fins || [];

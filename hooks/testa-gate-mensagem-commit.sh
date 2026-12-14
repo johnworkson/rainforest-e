@@ -324,6 +324,8 @@ gate_contendo "git log com --output entre aspas antes do commit -> exit 2" 2 "us
   "$(payload "$R1" Bash $'git log "--output=x" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
 gate "git log com caminho entre aspas antes do commit -> exit 0" 0 \
   "$(payload "$R1" Bash $'git log -1 "src/app (x).ts" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "push com refspec +main entre aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push origin "+main"\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
 gate "git log --oneline -1 antes do commit -> exit 0" 0 \
   "$(payload "$R1" Bash $'git log --oneline -1 && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
 gate "git status --porcelain antes do commit -> exit 0" 0 \

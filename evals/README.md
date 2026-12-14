@@ -41,7 +41,7 @@ rodada — decisão do Luís, 2026-09-28: nenhuma eval paga roda enquanto o
 mecanismo não estiver prático (este script). Fica pendente, com a issue
 aberta, para uma próxima rodada sob demanda.
 
-## Suíte (21 casos, 7 pares)
+## Suíte (21 casos, 7 pares; 15 ativos desde a 2.27.2-e4, 6 em `_desligadas/`)
 
 Suíte de `claude plugin eval` com 2-3 casos **positivos** e 1-2 casos
 **negativos** por par de colisão da tabela da issue #302 (7 pares, 21 casos).
