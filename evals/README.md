@@ -1,5 +1,7 @@
 # Eval de gatilho — issue #302
 
+Casos que dependem de skills com `disable-model-invocation: true` (poda do atrito, D3) ficam em `evals/_desligadas/`, fora da varredura de `eval-gatilho.sh`; ver `evals/_desligadas/README.md`.
+
 ## Trava sob demanda — `scripts/eval-gatilho.sh`
 
 Esta suíte **não roda no CI** (emenda ao critério 3 original da #302, decisão
