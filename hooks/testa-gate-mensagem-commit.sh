@@ -281,6 +281,131 @@ gate "corpo que cita <<'EOF' em prosa -> exit 0" 0 \
 gate "commit por heredoc seguido de outro heredoc -> exit 0" 0 \
   "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF\ncat <<\x27B\x27 > saida.txt\nx\nB')"
 
+echo "== atrito-poda D1: formas inertes antes do commit por heredoc =="
+gate "git add com _ no nome do arquivo -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git add app/servico_saldos.py tests/test_servico_saldos.py && git commit -q -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "cd entre aspas -> exit 0" 0 \
+  "$(payload "$R1" Bash $'cd "C:/Projetos/x/.claude/worktrees/agent-a1" && git add a && git commit -q -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git add com caminho entre aspas e parenteses -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git add "src/app/(app)/x.ts" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "leituras do git antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git rev-parse --show-toplevel && git log --format=%P -1 HEAD && git status --short && git add a && git commit -q -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git branch --show-current antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git branch --show-current && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git branch com nome antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git branch novo && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "cd com variavel entre aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'cd "$X" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "aspas com crase -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'cd "`pwd`" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git status com pipe antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git status --short | head && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git log com redirecionamento antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git log -1 > f && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "variavel antes do git -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'X=1 git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+
+echo "== atrito-poda D1(c): leitura do git antes do commit so com opcao da lista branca =="
+gate_contendo "git log --output=x antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git log --output=x && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git diff com abreviacao --outp=x antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git diff --outp=x && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git diff --ext-diff antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git diff --ext-diff && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git show --textconv antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git show --textconv && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --author entre aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --author="Nome <a@b.c>" -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --trailer entre aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --trailer="Co: x" -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "cd com contrabarra dentro das aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'cd "a\\" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git log com --output entre aspas antes do commit -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git log "--output=x" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git log com caminho entre aspas antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git log -1 "src/app (x).ts" && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "push com refspec +main entre aspas -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push origin "+main"\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git log --oneline -1 antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git log --oneline -1 && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git status --porcelain antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git status --porcelain && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git diff --cached --stat antes do commit -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git diff --cached --stat && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+
+echo "== atrito-poda D2 (emenda rodada 3): palavra entre aspas nunca comeca com - =="
+gate_contendo "git commit -F - <<'EOF' && git push origin \"--receive-pack=touch x\" -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push origin "--receive-pack=touch x"\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "git add \"--chmod=+x\" a antes do commit por heredoc -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git add "--chmod=+x" a && git commit -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+
+echo "== atrito-poda D7: o diff e o -F sao do repositorio do cd da cadeia, nao do cwd do evento =="
+# Repo com 5 arquivos e 300 linhas em stage, dentro da raiz temporaria da bateria (o trap do topo a apaga), fora do worktree.
+D7_POSIX="$RAIZ_POSIX/d7-cheio"; mkdir -p "$D7_POSIX"; D7="$(cygpath -m "$D7_POSIX" 2>/dev/null || printf '%s' "$D7_POSIX")"
+repo_novo "$D7/repo5"
+for i in 1 2 3 4 5; do
+  for j in $(seq 1 60); do echo "l$j" >> "$D7/repo5/arq$i.txt"; done
+  git -C "$D7/repo5" add "arq$i.txt"
+done
+# Cwd do evento: repo vazio (nada em stage), que o gate lia antes do D7.
+D7_VAZIO="$RAIZ/d7-vazio"; repo_novo "$D7_VAZIO"
+NL=$'\n'
+CMD_D7_SEM_CORPO="cd \"$D7/repo5\" && git commit -q -F - <<'EOF'${NL}Assunto de teste sem ponto${NL}EOF"
+CMD_D7_COM_CORPO="cd \"$D7/repo5\" && git commit -q -F - <<'EOF'${NL}Assunto de teste sem ponto${NL}${NL}Corpo que explica o porque da mudanca.${NL}EOF"
+gate_contendo "cd para repo com 300 linhas em stage, cwd em repo vazio, sem corpo -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7_VAZIO" Bash "$CMD_D7_SEM_CORPO")"
+gate "mesmo cd com corpo -> exit 0" 0 "$(payload "$D7_VAZIO" Bash "$CMD_D7_COM_CORPO")"
+# atrito-poda D7 (emenda rodada 3): cd condicional ou inexistente nao e efetivo; cwd = repo de 300 linhas, sem corpo.
+gate_contendo "test -d /nx && cd repo vazio; git commit -m x (cd condicional) -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7/repo5" Bash "test -d /nx && cd \"$D7_VAZIO\"; git commit -m x")"
+gate_contendo "true || cd repo vazio; git commit -m x (cd condicional) -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7/repo5" Bash "true || cd \"$D7_VAZIO\"; git commit -m x")"
+gate_contendo "cd \"/nao/existe\"; git commit -m x (destino inexistente) -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7/repo5" Bash 'cd "/nao/existe"; git commit -m x')"
+gate "cd repo vazio && git commit -m x (cd sem condicao, efetivo) -> exit 0" 0 \
+  "$(payload "$D7/repo5" Bash "cd \"$D7_VAZIO\" && git commit -m x")"
+# -F <arquivo> relativo sob cd: le o arquivo do repositorio do cd (mensagem ruim la), nao o do cwd do evento (mensagem boa em R4).
+printf 'Assunto ruim com ponto.\n\nCorpo.\n' > "$D7_VAZIO/msg.txt"
+gate_contendo "cd repo vazio && git commit -F msg.txt (msg ruim no cd, boa no cwd) -> exit 2" 2 "termina em ponto" \
+  "$(payload "$R4" Bash "cd \"$D7_VAZIO\" && git commit -F msg.txt")"
+echo "== atrito-poda 4a rodada (14/12): push e flags do commit pela lista branca =="
+gate_contendo "push com --receive-pack=touch depois do commit por heredoc -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push --receive-pack=touch origin\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "push com --exec=calc depois do commit por heredoc -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push origin --exec=calc\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "push com -o x depois do commit por heredoc -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push -o x origin\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "push com refspec +main depois do commit por heredoc -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push origin +main\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "push com -u origin fix/x depois do commit por heredoc -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push -u origin fix/x\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "push com --force-with-lease origin fix/x depois do commit por heredoc -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git commit -F - <<\x27EOF\x27 && git push --force-with-lease origin fix/x\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --trailer=Co:x antes do -F - -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --trailer=Co:x -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --squash=HEAD antes do -F - -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --squash=HEAD -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --fixup=HEAD antes do -F - -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --fixup=HEAD -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --fix=HEAD (abreviacao de --fixup) antes do -F - -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --fix=HEAD -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --amend antes do -F - -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --amend -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate_contendo "commit com --no-verify antes do -F - -> exit 2" 2 "use -F <arquivo>" \
+  "$(payload "$R1" Bash $'git commit --no-verify -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "commit com -q --allow-empty --author=Fulano antes do -F - -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git commit -q --allow-empty --author=Fulano -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "commit com -s antes do -F - -> exit 0" 0 \
+  "$(payload "$R1" Bash $'git commit -s -F - <<\x27EOF\x27\nAssunto de teste sem ponto\n\nCorpo que explica o porque da mudanca.\nEOF')"
+gate "git status && cd repo vazio && git commit -m x, cwd no repo cheio -> exit 0 (mede o repo vazio)" 0 \
+  "$(payload "$D7/repo5" Bash "git status && cd \"$D7_VAZIO\" && git commit -m x")"
+gate "git rev-parse && cd repo vazio && git commit -F - (heredoc sem corpo), cwd no repo cheio -> exit 0" 0 \
+  "$(payload "$D7/repo5" Bash "git rev-parse --show-toplevel && cd \"$D7_VAZIO\" && git commit -F - <<'EOF'${NL}Assunto de teste sem ponto${NL}EOF")"
+gate_contendo "true || cd repo vazio && git commit -m x (|| torna o cd incerto), cwd no repo cheio -> exit 2" 2 "corpo e obrigatorio" \
+  "$(payload "$D7/repo5" Bash "true || cd \"$D7_VAZIO\" && git commit -m x")"
+
+rm -rf "$D7_POSIX"
+
 echo
 echo "== resultado: $ok ok, $falhou falha(s) =="
 [ "$falhou" = 0 ]

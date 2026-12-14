@@ -1,5 +1,6 @@
 ---
 description: Transfere a sessão para o Codex CLI (troca de conta do Claude Code é com /conta)
+disable-model-invocation: true
 ---
 
 Transfere o histórico desta sessão para o Codex CLI.

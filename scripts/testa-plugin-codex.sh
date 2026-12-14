@@ -38,11 +38,19 @@ if [ "$STATUS" -ne 0 ]; then
   exit "$STATUS"
 fi
 
+OUTPUT_NEGATIVO="$("$NODE_BIN" "$SCRIPT" --contrato-frontmatter-negativo)"
+STATUS=$?
+if [ "$STATUS" -ne 0 ]; then
+  printf '%s\n' "$OUTPUT_NEGATIVO"
+  exit "$STATUS"
+fi
+
 OUTPUT_GEMINI="$("$NODE_BIN" "$SCRIPT" --contrato-gemini)"
 STATUS=$?
 OUTPUT="${OUTPUT_MANIFESTO}
 ${OUTPUT_ADAPTADOR}
 ${OUTPUT_MARKETPLACE}
+${OUTPUT_NEGATIVO}
 ${OUTPUT_GEMINI}"
 printf '%s\n' "$OUTPUT"
 
@@ -66,6 +74,7 @@ for MARKER in \
   'ok adaptador Codex: JSON malformado vira deny seguro sem ecoar payload' \
   'ok mutacao handler Codex -> core direto: vermelho e bytes restaurados' \
   'ok marketplace rainforest-mind: source.path ./ resolve a raiz com manifestos Claude e Codex' \
+  'ok frontmatter negativo: skill fora da lista com a marca reprova' \
   'ok Gemini adiado: caminhos rastreados nao contem manifesto, hook, adaptador ou fixture de payload Gemini fora dos documentos do fluxo'
 do
   case "$OUTPUT" in

@@ -6,6 +6,7 @@ description: >-
   cada achado antes de interpretá-lo. Use sempre que for analisar dados,
   explorar um DataFrame, fazer EDA, investigar um dataset ou criar
   visualizações em Python/pandas.
+disable-model-invocation: true
 ---
 
 # Como conduzir uma análise de dados

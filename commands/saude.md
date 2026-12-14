@@ -1,5 +1,6 @@
 ---
 description: Saúde do rainforest — o que os checadores oficiais do Claude Code não sabem, e ponteiro para eles
+disable-model-invocation: true
 ---
 
 Rode `node scripts/saude.cjs` e apresente o resultado.

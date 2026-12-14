@@ -1,0 +1,100 @@
+Data: 2026-12-11
+Termos: heredoc, TOKEN_LITERAL, disable-model-invocation
+
+$ gh issue list --state all --search "heredoc" --limit 200 --json number,title,state
+[{"number":19,"state":"OPEN","title":"gate-mensagem-commit: heredoc literal no -F - e 30% dos bloqueios de gate"}]
+
+
+$ gh issue list --state all --search "TOKEN_LITERAL" --limit 200 --json number,title,state
+[]
+
+
+$ gh issue list --state all --search "disable-model-invocation" --limit 200 --json number,title,state
+[]
+
+
+$ gh pr list --state all --search "heredoc" --limit 200 --json number,title,state
+[{"number":16,"state":"MERGED","title":"Merge do original rainforest-mind 2.27.2 no fork (2.27.2-e1)"}]
+
+
+$ gh pr list --state all --search "TOKEN_LITERAL" --limit 200 --json number,title,state
+[]
+
+
+$ gh pr list --state all --search "disable-model-invocation" --limit 200 --json number,title,state
+[]
+
+
+$ git ls-remote --heads origin | grep -F "heredoc"
+(vazio)
+
+$ git ls-remote --heads origin | grep -F "TOKEN_LITERAL"
+(vazio)
+
+$ git ls-remote --heads origin | grep -F "disable-model-invocation"
+(vazio)
+
+$ git log --all --grep="heredoc" --oneline
+8e7c7bd0 Gate de publicação lê heredoc como dado no mapa de cwd (2.27.2, #780) (#791)
+fe0cace2 cd isolado em pipeline e segundo plano nos gates (2.18.2) (#753)
+403833f0 Comentario depois do movedor e segunda leitura no gate de bateria (2.17.5) (#744)
+6a144d19 Heredoc: continuação e arquivo executado por outro caminho (2.17.3) (#738)
+d95a5eff Gates sem ruído: menos bloqueio falso como hook error (2.17.0) (#725)
+55da5f9d Rodada 14: gh escondido dos gates de fechamento e de subagente (2.16.0) (#718)
+11d99344 Gate de publicação confere o texto de gh issue e gh pr (2.14.1) (#715)
+56c63465 gate-fechar-issue não se deixa esconder por here-string, contrabarra e $(...) (2.13.3) (#711)
+41e814a3 gate-fechar-issue confere o comando dentro de crases (2.12.2) (#690)
+510c08cd gate-fechar-issue: recusas do corpo do PR com uma receita só (2.8.2) (#665)
+0533241c Gate do worktree: alvo com expansão, mensagens do cd - e do dinâmico (2.0.4) (#605)
+458a18a1 gate-worktree: mensagem da rede e docDoEstagio lexical (#573, #578, 1.73.1) (#586)
+68c1cbad gate-worktree: HOME redefinido na linha falha fechado (#561, 1.70.1) (#572)
+f539ba7b Versao 1.67.3: gate nao barra leitura com chaves (#514), buscar por bm25 (#535)
+6b276c32 Gates de repo alheio e de PR em outro repo, e livro anti-slop (1.60.2) (#497)
+f11f8100 Regua D7 da memoria por assunto sem as distorcoes (#436), versao 1.54.0 (#459)
+99c5e5b7 Zerar as 12 Issues da revisao bimestral (1.43.0) (#416)
+02d5d99a gate-subagente-sem-gh: nega gh de escrita em subagente (tarefa 1)
+e75eb2c8 agente-sem-background: gate nega bateria sem timeout em subagente
+fdea13e4 revisao 4: #337 sai da entrega, bash $VAR volta a ser ilegivel
+14b3e4f5 gate-busca-raiz: projeto pelo cwd do evento, heredoc e separadores
+0a26f91a gate-mensagem-commit reconhece flag curta agrupada e heredoc
+e79236ff Zerar issues 4: heredoc e dado, visibilidade do remoto, varredura unica e token sem qualificador (#271)
+068468fb Merge pull request #247 from luisfmontes/fluxo/zerar-issues-3
+8c3b8a6d Gate de Issue: texto do here-string para sumidouro entra na varredura
+8d8b1723 Gate de Issue: linha logica do heredoc e texto do corpo varrido
+0a0f8913 Gate de Issue: corpo de heredoc e script se a LINHA tem interpretador
+c06cdb0f Gate de Issue: here-string dirigido a interpretador e script
+f5751d1a Gate de Issue: <<< e here-string, nao heredoc
+93ceca0e Gate de Issue: so o corpo do heredoc e dado; o resto da linha e comando
+59f58081 Docs: heredoc e dado no gate de Issue, radar custa quatro chamadas
+6b5b97a2 D1: heredoc em gate-fechar-issue
+ef92114a Design e plano: zerar-issues rodada 3 (D1-D5, tarefas 1-5)
+f4ae8906 Fechar os achados da quarta rodada, e apagar um ramo sem efeito
+b01f73bd Mapear regra -> trava, com bateria (D6)
+fdfe3464 Fluxo: verificar ok (4/4 criterios no artefato real) + emenda de criterio
+5dad7948 Fluxo: revisar reprovado — o modelo do NUL estava errado, e o setimo nao-objetivo caiu junto
+5b5e5974 Rodada 8: uma maquina de aspas so, e $'...' desembrulhado como as outras
+7666a5e2 Revisar reprovado (3 achados) e sexto nao-objetivo registrado
+c4db8b7f Rodada 4 do gate: delimitador citado vs nao citado no heredoc
+38a31904 Conserta falso negativo do gate-git-verificacao: heredoc sem aspas expande $(...) e crase
+9aaade4c Revisar reprovado na 3a rodada: o conserto do falso positivo abriu um buraco
+a5a51dda Fluxo nao-mente: executar ok — falso positivo de heredoc consertado
+54c8eabf Merge conserto do falso positivo de heredoc into fluxo/nao-mente
+a6422e04 Corrige falso positivo do gate-git-verificacao: corpo de heredoc e dado, nunca comando
+f954817b Revisar reprovado na 2a rodada: falso positivo em corpo de heredoc
+4a82027e Issue #165: o gate confere o COMMIT, nao so a ferramenta de escrita
+6a57aea1 Fluxo 2 executar ok (2a volta): conserto da revisao integrado
+a79e116d Fecha #86: cabecalho de observar.cjs alinhado ao codigo, mais --help e --seco (#96)
+b4704ff8 O divergir vira grafo em codigo: workflow, conferidor de isolamento e registrador de rodadas (#59)
+68d788d5 O radar para de cobrar quando nao deve: as duas isencoes da regra 3 saem da prosa e viram decisao do hook (#12)
+22963a8e A regra das tres portas para de ser lembrete e vira lista unica com mutacao
+2120dba6 A escrita segura do ideias.jsonl vira codigo: scripts/ideias.py
+
+$ git log --all --grep="TOKEN_LITERAL" --oneline
+581ebe8b Merge do original rainforest-mind 2.27.2 no fork (2.27.2-e1)
+
+$ git log --all --grep="disable-model-invocation" --oneline
+dbab58f9 Contrato de territorio: AdvPL vira o primeiro, e a fronteira vira restricao de publicacao
+
+$ cat <dados>/ideias.jsonl
+(vazio)
+

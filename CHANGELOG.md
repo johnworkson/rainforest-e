@@ -10,6 +10,13 @@ que existe delas é o commit de release (`git log --grep="^Versao "`), e reescre
 29 releases de memória produziria nota bonita e errada. Versão nova daqui em diante
 entra aqui no mesmo commit que sobe o `version` do `plugin.json`.
 
+## 2.27.2-e4 — 2026-12-12 (fork rainforest-e)
+
+Menos atrito no commit e menos texto fixo em cada sessão.
+
+- **O gate de commit por heredoc aceita as formas inertes que barrava.** Antes de `git commit -F - <<'EOF'` agora passam `cd "caminho com espaço"`, `git add` com `_ @ + , ~ %` no nome ou com caminho entre aspas duplas, e as leituras `git rev-parse`, `log`, `status`, `diff`, `show` (só com opções de leitura, como `-1`, `--format=…`, `--short`, `--stat`, `--cached`) e `git branch --show-current`. Aspas com `$`, crase, `\` ou quebra de linha, opção que grava arquivo ou roda programa (`--output`, `--ext-diff`, `--textconv`, e qualquer palavra entre aspas que comece com `-`, como `git push origin "--receive-pack=…"`), pipe, redirecionamento e variável continuam barrando com a dica `use -F <arquivo>`. Rodando o gate novo sobre os 270 commits que o gate de antes barrou por essa regra em um mês de transcritos, 239 passam (o gate de antes deixava 109). O `git push` do fim só aceita `-u`, `--set-upstream`, `--force-with-lease` e `-q` (sem push forçado por `+`), e o `git commit` só aceita `-q`/`--quiet`, `-s`/`--signoff`, `-a`/`--all`, `--allow-empty` e `--author=` antes do `-F -`: `--trailer`, `--squash`, `--fixup`, `--template`, `--cleanup`, `--amend` e `--no-verify` barram, inclusive `--amend -F -` por heredoc, que antes passava sem checar a mensagem. O gate mede o repositório do `cd` da cadeia: com `cd "<outro repo>" && git commit …`, a regra de corpo obrigatório olha o repositório certo; se o `cd` está separado do commit por `;` ou quebra de linha, ou o comando tem `||`, o commit pode rodar sem o `cd` e vale o diretório de antes.
+- **8 skills e 3 comandos sem uso saem da lista que o modelo lê.** `analisar`, `divergir`, `enxugar`, `modo-dev`, `montar-corpus`, `ponte`, `regua`, `semear` e os comandos `conta`, `saude` e `transferir` ganham `disable-model-invocation: true`: nenhum foi usado em 31 dias. Continuam funcionando por `/rainforest-mind:<nome>`; só deixam de ser oferecidos ao modelo. `limpar`, `glossario` e o comando `foco` ficam visíveis, porque o `fechar`, a regra 13 e o `setup` mandam o modelo chamá-los. Numa sessão vazia, a lista do rainforest que o modelo recebe cai de 29 para 18 nomes, e a entrada fixa fica cerca de 1.000 tokens menor (duas medidas em sequência de cada lado: 52.662 e 52.716 antes, 51.577 e 51.677 depois).
+
 ## 2.27.2-e3 — 2026-12-10 (fork rainforest-e)
 
 Consertos baratos do fork: menos processo a cada chamada de ferramenta e a skill no lugar dos atalhos homônimos.
