@@ -161,8 +161,10 @@
     "head": "1c00bb03660f9ab35868b87b54b036a81eeb42ae"
   },
   "fechar": {
-    "status": "pendente",
-    "em": "2026-12-14"
+    "status": "ok",
+    "em": "2026-12-14",
+    "destino": "PR #22 mergeado (b8fbabc), Issue #19 fechada, plugin atualizado para 2.27.2-e4",
+    "pr": "https://github.com/johnworkson/rainforest-e/pull/22"
   },
   "reaberturas": [
     {
