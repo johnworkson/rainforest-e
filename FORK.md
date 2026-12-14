@@ -15,7 +15,7 @@ Instala como `rainforest-mind@rainforest-e`. Só o marketplace mudou de nome. O 
 | 2.27.2-e1 | Merge do original 2.27.2. A memória do assunto junta os dois lados: P1 e P2 do fork por cima da busca limpa e do teto de 2 do original. | — |
 | 2.27.2-e2 | Catraca de mutação reconhece o placar do `pytest` (`1 failed, 4 passed in 2.31s`) como prova de que a bateria mediu: mutação legítima rápida não sai mais `pulada (suspeita de corte de shell)` (Issue #14). | #15 |
 | 2.27.2-e3 | Gates com matcher (0 processos em Read, Grep, Glob, Agent, Skill e MCP); os 7 atalhos homônimos de skill saem; `painelCompleto` no contrato de tipos. | #18 |
-| 2.27.2-e4 | Gate de commit por heredoc aceita `_`, caminho entre aspas e leituras do git antes do commit; push e flags do commit em lista branca; mede o repo do `cd`; 8 skills e 3 comandos sem uso saem da lista do modelo (6 evals delas em `evals/_desligadas/`). | #? |
+| 2.27.2-e4 | Gate de commit por heredoc aceita `_`, caminho entre aspas e leituras do git antes do commit; push e flags do commit em lista branca; mede o repo do `cd`; 8 skills e 3 comandos sem uso saem da lista do modelo (6 evals delas em `evals/_desligadas/`). | #22 |
 
 ## Trazer novidades do original
 
